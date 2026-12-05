@@ -18,6 +18,7 @@ import {
 const MIN_TOUCH_TARGET = 44;
 
 async function expectInsideViewport(page, selector) {
+  await expect(page.locator(selector)).toBeVisible();
   const box = await page.locator(selector).boundingBox();
   const viewport = page.viewportSize();
   expect(box, selector).not.toBeNull();
@@ -54,6 +55,7 @@ test.describe('mobile: touch controls', () => {
   test('HUD panels do not overlap each other', async ({ page }) => {
     await openGame(page);
     await play(page, { touch: true });
+    await expect(page.locator('#scent')).toBeVisible();
     const boxes = await Promise.all(
       ['.score-panel', '#timer-panel', '.hud-buttons', '.hud-chips', '#scent', '#quest', '#btn-nap', '#btn-jump', '#btn-action', '#joystick-base'].map(
         (s) => page.locator(s).boundingBox(),
@@ -175,6 +177,17 @@ test.describe('mobile: the wider world by touch', () => {
     const errors = await openGame(page);
     await play(page, { touch: true });
     await watchFlaps(page);
+    // Toasts can expire before the touch route reaches its next waypoint.
+    await page.evaluate(() => {
+      window.__routeToasts = [];
+      new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+          for (const node of mutation.addedNodes) {
+            if (node instanceof HTMLElement && node.matches('.toast')) window.__routeToasts.push(node.textContent);
+          }
+        }
+      }).observe(document.querySelector('#toasts'), { childList: true });
+    });
 
     await walkRouteByTouch(page, [
       { x: -5.6, z: 0, y: 0 },
@@ -182,7 +195,7 @@ test.describe('mobile: the wider world by touch', () => {
       { x: -8.0, z: 0, y: 0 },
     ]);
     expect((await progress(page)).zone).toBe('yard');
-    await expect(page.locator('.toast').last()).toContainText('back yard');
+    expect(await page.evaluate(() => window.__routeToasts)).toEqual(expect.arrayContaining([expect.stringContaining('back yard')]));
 
     await walkRouteByTouch(page, [
       { x: -9.9, z: 4.7, y: 0 },
@@ -194,7 +207,7 @@ test.describe('mobile: the wider world by touch', () => {
     expect(upstairs.zone).toBe('upper');
     expect(upstairs.visited).toEqual({ home: true, yard: true, upper: true });
     expect(upstairs.score).toBeGreaterThanOrEqual(30);
-    await expect(page.locator('.toast').last()).toContainText('upstairs flat');
+    expect(await page.evaluate(() => window.__routeToasts)).toEqual(expect.arrayContaining([expect.stringContaining('upstairs flat')]));
 
     // And out again: the flap works in both directions.
     await walkRouteByTouch(page, [{ x: -10.9, z: -1.6, y: 3 }]);

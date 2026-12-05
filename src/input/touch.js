@@ -1,7 +1,14 @@
-const LOOK_SENSITIVITY = 0.0058;
-const STICK_RADIUS = 52;
-const SPRINT_THRESHOLD = 0.92;
-const DEAD_ZONE = 0.12;
+export const LOOK_SENSITIVITY = 0.0058;
+export const STICK_RADIUS = 52;
+export const SPRINT_THRESHOLD = 0.92;
+export const DEAD_ZONE = 0.12;
+
+/** Movement for a stick deflection, each axis -1..1: how hard the stick is pushed is how fast the cat walks. */
+export function readStick(x, y) {
+  const magnitude = Math.hypot(x, y);
+  if (magnitude < DEAD_ZONE) return { moveX: 0, moveZ: 0, sprint: false };
+  return { moveX: x, moveZ: -y, sprint: magnitude >= SPRINT_THRESHOLD };
+}
 
 /**
  * Touch input. Every control tracks its own pointer id, so the left thumb can
@@ -97,11 +104,7 @@ export function attachTouch(elements, look, signals, isActive) {
   bindButton(napButton, signals.nap);
 
   return {
-    poll() {
-      const magnitude = Math.hypot(stick.x, stick.y);
-      if (magnitude < DEAD_ZONE) return { moveX: 0, moveZ: 0, sprint: false };
-      return { moveX: stick.x, moveZ: -stick.y, sprint: magnitude >= SPRINT_THRESHOLD };
-    },
+    poll: () => readStick(stick.x, stick.y),
     release() {
       releaseStick();
       lookTouch.pointerId = null;

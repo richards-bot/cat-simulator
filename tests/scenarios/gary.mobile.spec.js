@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-import { garyState, letGameRun, lookAtBox, openGame, play, progress, snapshot, teleport, walkRouteByTouch, yawTowards } from './helpers.js';
+import { garyState, letGameRun, lookAtBox, openGame, play, progress, snapshot, teleport, yawTowards } from './helpers.js';
+import { walkRouteByTouch } from './touch-walker.js';
 
 const UPSTAIRS = 3;
 const QUERY = 'seed=3&quality=low&rival=9999';
@@ -41,7 +42,8 @@ test.describe('mobile: Gary and his gifts by touch', () => {
       { x: -15.3, z: -1.6, y: UPSTAIRS },
       { x: -18.7, z: -1.6, y: UPSTAIRS },
       { x: -18.7, z: -0.5, y: UPSTAIRS },
-      { x: BESIDE.x, z: BESIDE.z, y: UPSTAIRS },
+      // Gary's reach ends 0.14 m beyond this spot, so the cat has to stop closer to it than a waypoint usually asks.
+      { x: BESIDE.x, z: BESIDE.z, y: UPSTAIRS, radius: 0.1 },
     ]);
     expect((await garyState(page)).carrying).toBe('duck');
     expect((await progress(page)).score).toBe(before);

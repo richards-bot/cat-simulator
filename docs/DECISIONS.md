@@ -213,6 +213,19 @@ The map now runs from the edge of the open door to the corner and from just abov
 ### Consequences
 The map is still built from boxes, so the continents are blocky.
 
+## ADR-013: Touch walks stop, look and stride; arrival means standing still
+
+**Date:** 2026-12-05 | **Status:** Accepted
+
+### Context
+Two phone scenarios kept failing on hosted CI (run 47543649581) and on one shared CPU locally: the stair climb found the cat one tread low (2.75 m, not 3 m), and the walk to Gary ended with the action button saying Pounce instead of Give. The touch walker of ADR-010 read the cat's position over the DevTools protocol while the joystick stayed pushed. Three things were wrong with it. It decided while moving: with frames 100 ms of game time apart and several protocol round trips per look, the cat ran up to a metre between looks, overshot waypoints and doubled back. It counted a waypoint as reached while still moving, or after merely brushing past it. And it believed a touch had been acted on as soon as it was acknowledged, although the page handles the move on a later frame, so it steered from a stale heading. Separately, the Gary route asked for the default 0.25 m arrival at a spot only 0.14 m inside Gary's reach, so even a clean stop could be out of reach.
+
+### Decision
+The walker (`tests/helpers/touch-route.js`, hands in `tests/scenarios/touch-walker.js`) now does what a careful player does: stop, look, turn on the spot, walk one straight stride, stop again. A waypoint is reached only when the cat stands still inside its radius. The joystick is analogue, so speed falls with the distance left. The end of a stride is judged inside the page, once per frame, and the hands measure in game time how late their let-go lands and let go that much earlier next time. The page is watched (joystick knob drawn back at centre, look finger's lift handled and a frame run) before a reading is trusted. Timeouts inside the walker count game seconds. The route to Gary asks for a 0.1 m stop. All input is still real touch events; no assertion, tolerance, retry or gate was loosened. The steering is browser-free, so `tests/unit/touch-route.test.js` walks the same routes through `updateGame()` with hands up to 0.8 s late and unevenly late. `src/input/touch.js` exports its stick mapping (`readStick`) so tests and game share it.
+
+### Consequences
+Touch walks take more game time (about 20 s for the stair route) but less wall-clock time under load, because fewer protocol round trips are needed. On one CPU with two workers the hands were measured up to 0.4 s of game time late; the walker is tested to twice that. The keyboard walker still decides while moving and still accepts brushing past a waypoint; it has not failed on CI, and was left alone.
+
 ## Quick Reference
 
 | ADR | Title | Status | Date |
@@ -229,3 +242,4 @@ The map is still built from boxes, so the continents are blocky.
 | 010 | Browser scenarios act on game state, not on wall-clock time | Accepted | 2026-12-05 |
 | 011 | Gary is an action-button character, not a second rival | Accepted | 2026-12-05 |
 | 012 | The world map is sized from the wall, and checked on screen | Accepted | 2026-12-05 |
+| 013 | Touch walks stop, look and stride; arrival means standing still | Accepted | 2026-12-05 |

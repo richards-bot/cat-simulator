@@ -11,9 +11,9 @@ import {
   teleport,
   touchSession,
   waitForChoice,
-  walkRouteByTouch,
   watchFlaps,
 } from './helpers.js';
+import { walkRouteByTouch } from './touch-walker.js';
 
 const MIN_TOUCH_TARGET = 44;
 
@@ -199,8 +199,8 @@ test.describe('mobile: the wider world by touch', () => {
 
     await walkRouteByTouch(page, [
       { x: -9.9, z: 4.7, y: 0 },
-      // Allow room for the arrival radius and braking before the first tread at z=4.16.
-      { x: -10.9, z: 5.0, y: 0, precise: true },
+      // Line up with the stairs on the flat, clear of the first tread at z=4.16.
+      { x: -10.9, z: 5.0, y: 0 },
       { x: -10.9, z: -1.6, y: 3 },
       { x: -12.6, z: -1.6, y: 3 },
     ]);

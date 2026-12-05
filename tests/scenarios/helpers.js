@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test';
 
+import { bearingTo, createTrail } from '../helpers/touch-route.js';
+
 /** Opens the game with optional tuning (?seed, ?time, ?rival) and fails the test on page errors. */
 // Headless Chromium renders WebGL in software, so scenarios default to the lowest
 // quality step to keep game time close to real time. One desktop test uses FULL_QUALITY.
@@ -69,34 +71,11 @@ export function countCanvasColours(page) {
   return page.evaluate(() => window.__catSim.sampleColours());
 }
 
-const wrapAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
-
 function position(page) {
   return page.evaluate(() => {
     const { x, y, z, yaw, onGround } = window.__catSim.game.player;
     return { x, y, z, yaw, onGround };
   });
-}
-
-/** How far a point is from the cat, and how far the cat must turn (left positive) to face it. */
-function bearingTo(player, point) {
-  const dx = point.x - player.x;
-  const dz = point.z - player.z;
-  return { distance: Math.hypot(dx, dz), error: wrapAngle(Math.atan2(-dx, -dz) - player.yaw) };
-}
-
-/** Remembers where the cat has just been, so a failed walk can say how it went wrong. */
-function createTrail(limit = 40, spacing = 0.25) {
-  const points = [];
-  return {
-    add({ x, y, z }) {
-      const last = points[points.length - 1];
-      if (last && Math.hypot(x - last.x, y - last.y, z - last.z) < spacing) return;
-      points.push({ x, y, z });
-      if (points.length > limit) points.shift();
-    },
-    text: () => points.map(({ x, y, z }) => `(${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`).join(' '),
-  };
 }
 
 /**
@@ -264,68 +243,6 @@ export async function touchSession(page) {
       type,
       touchPoints: points.map(({ id, x, y }) => ({ id, x, y, radiusX: 8, radiusY: 8, force: 1 })),
     });
-}
-
-const TOUCH_STEER = { arrive: 0.25, aligned: 0.05, walkWithin: 0.35, pixelsPerRadian: 1 / 0.0058, maxDrag: 100, push: 70, gentlePush: 36, runBeyond: 1.2 };
-
-/**
- * Walks the cat along waypoints with two thumbs: the left pushes the joystick forward, the right
- * drags across the screen to steer. The joystick is let go for sharp turns, as a player would.
- */
-export async function walkRouteByTouch(page, route) {
-  const send = await touchSession(page);
-  const { width, height } = page.viewportSize();
-  const rest = { id: 1, x: width * 0.22, y: height * 0.8 };
-  // Full push runs; a gentler push walks, for the last stretch before a waypoint.
-  const pushed = { ...rest, y: rest.y - TOUCH_STEER.push };
-  const eased = { ...rest, y: rest.y - TOUCH_STEER.gentlePush };
-  const look = { id: 2, x: width * 0.66, y: height * 0.42 };
-  let thumb = rest;
-  await send('touchStart', [thumb]);
-  const trail = createTrail();
-
-  for (const point of route) {
-    const deadline = Date.now() + STEER.legTimeout;
-    let closest = Infinity;
-    for (;;) {
-      const player = await position(page);
-      trail.add(player);
-      const { distance, error } = bearingTo(player, point);
-      // Narrow-route alignment points cannot be satisfied by brushing past.
-      if (point.precise ? distance < TOUCH_STEER.arrive : reached(distance, closest, TOUCH_STEER.arrive)) break;
-      closest = Math.min(closest, distance);
-      if (Date.now() > deadline) {
-        await send('touchEnd', []);
-        throw new Error(`Stuck walking to ${point.x}, ${point.z}. Path: ${trail.text()}`);
-      }
-      const forward = distance > TOUCH_STEER.runBeyond ? pushed : eased;
-      const wanted = Math.abs(error) <= TOUCH_STEER.walkWithin ? forward : rest;
-      if (wanted !== thumb) {
-        thumb = wanted;
-        await send('touchMove', [thumb]);
-      }
-      if (Math.abs(error) > TOUCH_STEER.aligned) {
-        const drag = Math.max(-TOUCH_STEER.maxDrag, Math.min(TOUCH_STEER.maxDrag, -error * TOUCH_STEER.pixelsPerRadian));
-        const dragged = { ...look, x: look.x + drag };
-        await send('touchStart', [thumb, look]);
-        await send('touchMove', [thumb, { ...look, x: look.x + drag / 2 }]);
-        await send('touchMove', [thumb, dragged]);
-        // For touchEnd the protocol takes the points being lifted.
-        await send('touchEnd', [dragged]);
-        // Let the game take the turn in before measuring again.
-        await page.waitForFunction((yaw) => window.__catSim.game.player.yaw !== yaw, player.yaw);
-      }
-    }
-    if (point.y !== undefined) {
-      // Brake before checking: the held joystick can carry the cat onto the next tread.
-      thumb = rest;
-      await send('touchMove', [thumb]);
-      await atRest(page);
-      await page.waitForFunction(() => window.__catSim.game.player.onGround);
-      expect((await position(page)).y, `height at ${point.x}, ${point.z}. Path: ${trail.text()}`).toBeCloseTo(point.y, 1);
-    }
-  }
-  await send('touchEnd', []);
 }
 
 /** Starts recording how far each cat flap swings, so a test can prove the cat pushed through it. */

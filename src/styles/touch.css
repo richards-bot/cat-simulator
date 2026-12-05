@@ -1,0 +1,117 @@
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.joystick-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 46%;
+  height: 58%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.joystick-base {
+  position: absolute;
+  left: calc(26px + var(--safe-left));
+  bottom: calc(30px + var(--safe-bottom));
+  width: 124px;
+  height: 124px;
+  display: grid;
+  place-items: center;
+  background: rgb(255 248 236 / 38%);
+  border: 3px solid rgb(43 45 66 / 75%);
+  border-radius: 50%;
+}
+
+.joystick-base.is-active {
+  background: rgb(255 248 236 / 55%);
+}
+
+.joystick-knob {
+  width: 58px;
+  height: 58px;
+  background: var(--orange);
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.touch-button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  padding: 0;
+  line-height: 1;
+  font-weight: 800;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-button span {
+  font-size: 1.9rem;
+}
+
+.touch-button small {
+  margin-top: 2px;
+  font-size: 0.78rem;
+}
+
+.touch-button.is-pressed {
+  transform: translateY(3px) scale(0.95);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.touch-action {
+  right: calc(22px + var(--safe-right));
+  bottom: calc(34px + var(--safe-bottom));
+  width: 96px;
+  height: 96px;
+  background: var(--orange);
+}
+
+/* Glow rather than scale, so the tap target never moves under the thumb. */
+.touch-action.is-eat {
+  background: var(--yellow);
+  animation: glow 0.7s ease-in-out infinite;
+}
+
+@keyframes glow {
+  50% { box-shadow: var(--shadow), 0 0 0 10px rgb(255 209 102 / 55%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .touch-action.is-eat { animation: none; box-shadow: var(--shadow), 0 0 0 6px rgb(255 209 102 / 55%); }
+}
+
+.touch-jump {
+  right: calc(126px + var(--safe-right));
+  bottom: calc(18px + var(--safe-bottom));
+  width: 78px;
+  height: 78px;
+  background: #8fd3d6;
+}
+
+@media (max-height: 460px) {
+  .joystick-base { width: 108px; height: 108px; bottom: calc(18px + var(--safe-bottom)); }
+  .touch-action { width: 84px; height: 84px; bottom: calc(20px + var(--safe-bottom)); }
+  .touch-jump { width: 70px; height: 70px; right: calc(114px + var(--safe-right)); bottom: calc(10px + var(--safe-bottom)); }
+}
+
+/* Portrait: stack jump above the action button so the middle of the screen stays clear. */
+@media (orientation: portrait) {
+  .touch-jump {
+    right: calc(31px + var(--safe-right));
+    bottom: calc(146px + var(--safe-bottom));
+  }
+}

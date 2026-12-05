@@ -1,0 +1,77 @@
+/* First-person paws at the bottom of the screen, plus the red flash when hit. */
+.paws {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  transform: translateY(var(--paw-bob, 0px));
+}
+
+.paw {
+  position: absolute;
+  bottom: -46px;
+  width: clamp(64px, 13vmin, 104px);
+  height: clamp(110px, 22vmin, 170px);
+  background: linear-gradient(#1d1e2c 0 45%, #fffaf0 62%);
+  border: 3px solid var(--ink);
+  border-radius: 46% 46% 40% 40% / 30% 30% 20% 20%;
+  transform-origin: 50% 100%;
+}
+
+.paw i {
+  position: absolute;
+  top: 8%;
+  width: 3px;
+  height: 16%;
+  background: rgb(255 255 255 / 25%);
+  border-radius: 3px;
+}
+
+.paw i:nth-child(1) { left: 30%; }
+.paw i:nth-child(2) { left: 50%; top: 5%; }
+.paw i:nth-child(3) { left: 70%; }
+
+.paw-left {
+  right: clamp(26px, 6vmin, 60px);
+  transform: translateY(var(--paw-left, 0px)) rotate(4deg);
+}
+
+.paw-right {
+  left: clamp(26px, 6vmin, 60px);
+  transform: translateY(var(--paw-right, 0px)) rotate(-4deg);
+}
+
+.paws.is-swiping .paw-left { animation: swipe-left 0.32s ease-out; }
+.paws.is-swiping .paw-right { animation: swipe-right 0.32s ease-out; }
+.paws.is-munching .paw { animation: munch 0.5s ease-in-out; }
+.paws.is-airborne .paw { bottom: -80px; transition: bottom 0.15s; }
+
+.hit-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(circle, transparent 35%, rgb(215 38 61 / 75%) 100%);
+}
+
+.hit-flash.is-active {
+  animation: flash 0.5s ease-out;
+}
+
+@keyframes swipe-left {
+  35% { transform: translate(40px, -70px) rotate(22deg) scale(1.15); }
+}
+
+@keyframes swipe-right {
+  45% { transform: translate(-40px, -80px) rotate(-22deg) scale(1.15); }
+}
+
+@keyframes munch {
+  25%, 75% { transform: translateY(-22px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes flash {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}

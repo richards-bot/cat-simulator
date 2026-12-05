@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffb347" />
+    <meta name="description" content="Whiskers at Home — a first-person 3D cat simulator. Explore the flat, eat the snacks, catch the mice." />
+    <title>Whiskers at Home — 3D Cat Simulator</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>" />
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas" tabindex="0" aria-label="First-person view of the flat"></canvas>
+
+    <div id="hud" class="hud" hidden>
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="panel score-panel">
+            <div class="score-line">
+              <span class="panel-label">Score</span>
+              <output id="score" class="score-value" aria-label="Score">0</output>
+            </div>
+            <div class="goal-bar" role="progressbar" aria-label="Progress to goal" aria-valuemin="0" aria-valuemax="300" aria-valuenow="0" id="goal-bar">
+              <div id="goal-fill" class="goal-fill"></div>
+            </div>
+            <div id="goal-text" class="goal-text">Goal 300</div>
+          </div>
+          <div class="hud-chips">
+            <span class="chip" title="Food eaten">🍗 <span id="food-count">0/10</span></span>
+            <span class="chip" title="Mice caught">🐭 <span id="mouse-count">0</span></span>
+            <span class="chip chip-combo" id="combo" hidden></span>
+            <span class="chip chip-boost" id="boost" hidden></span>
+            <span class="chip chip-friend" id="friend" hidden>💛 Biscuit is helping</span>
+          </div>
+        </div>
+        <div class="panel timer-panel" id="timer-panel">
+          <span aria-hidden="true">⏰</span>
+          <output id="timer" aria-label="Time left">3:30</output>
+        </div>
+        <div class="hud-buttons">
+          <button id="btn-mute" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false">🔊</button>
+          <button id="btn-pause" class="icon-button" type="button" aria-label="Pause game">⏸</button>
+        </div>
+        <div class="hud-stack">
+          <div class="trackers">
+            <div class="tracker" id="scent" hidden>
+              <span class="tracker-arrow" id="scent-arrow" aria-hidden="true">➤</span>
+              <span id="scent-label"></span>
+            </div>
+            <div class="tracker tracker-rival" id="rival-tracker" hidden>
+              <span class="tracker-arrow" id="rival-arrow" aria-hidden="true">➤</span>
+              <span id="rival-label"></span>
+            </div>
+          </div>
+
+          <div class="fight-hud panel" id="fight-hud" hidden>
+            <span class="fight-name">😾 Biscuit</span>
+            <span class="fight-hearts" id="fight-hearts" aria-label="Biscuit health">♥♥♥</span>
+            <div class="fight-timer"><div id="fight-timer-fill"></div></div>
+          </div>
+          <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="reticle" aria-hidden="true"></div>
+      <div class="prompt" id="prompt" hidden></div>
+      <div class="popups" id="popups" aria-hidden="true"></div>
+      <div class="paws" id="paws" aria-hidden="true">
+        <div class="paw paw-left"><i></i><i></i><i></i></div>
+        <div class="paw paw-right"><i></i><i></i><i></i></div>
+      </div>
+      <div class="hit-flash" id="hit-flash" aria-hidden="true"></div>
+    </div>
+
+    <div id="touch-controls" class="touch-controls" hidden>
+      <div id="joystick-zone" class="joystick-zone" role="application" aria-label="Movement joystick: drag to walk, push fully to run">
+        <div id="joystick-base" class="joystick-base"><div id="joystick-knob" class="joystick-knob"></div></div>
+      </div>
+      <button id="btn-jump" class="touch-button touch-jump" type="button" aria-label="Jump">
+        <span aria-hidden="true">⤴</span><small>Jump</small>
+      </button>
+      <button id="btn-action" class="touch-button touch-action" type="button" aria-label="Pounce">
+        <span id="action-icon" aria-hidden="true">🐾</span><small id="action-text">Pounce</small>
+      </button>
+    </div>
+
+    <section id="screen-start" class="screen" aria-labelledby="start-title">
+      <div class="card">
+        <p class="eyebrow">A day in the life of a house cat</p>
+        <h1 id="start-title">🐾 Whiskers at Home</h1>
+        <p class="lead">
+          The humans are out. <strong>Fill your belly: score <span class="js-target">300</span> points</strong> before they
+          get back by eating every snack you can find and catching mice.
+        </p>
+        <ul class="tips">
+          <li><span aria-hidden="true">🍗</span> Sniff out food — the best snacks are up high, so jump on the furniture.</li>
+          <li><span aria-hidden="true">🐭</span> Pounce on mice. Leap down from furniture for an ambush bonus.</li>
+          <li><span aria-hidden="true">🚪</span> Keep an eye on the cat flap. Someone may drop by…</li>
+        </ul>
+        <div class="controls-grid">
+          <div class="controls-box" id="help-desktop">
+            <h2>Keyboard &amp; mouse</h2>
+            <dl>
+              <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd></div>
+              <div><dt>Mouse / <kbd>←</kbd><kbd>→</kbd></dt><dd>Look</dd></div>
+              <div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div>
+              <div><dt><kbd>E</kbd> / click</dt><dd>Eat or pounce</dd></div>
+              <div><dt><kbd>Shift</kbd></dt><dd>Run</dd></div>
+              <div><dt><kbd>P</kbd> / <kbd>Esc</kbd></dt><dd>Pause</dd></div>
+              <div><dt><kbd>M</kbd></dt><dd>Sound on / off</dd></div>
+            </dl>
+          </div>
+          <div class="controls-box" id="help-touch">
+            <h2>Touch</h2>
+            <dl>
+              <div><dt>Left thumb</dt><dd>Joystick — push all the way to run</dd></div>
+              <div><dt>Right thumb</dt><dd>Drag anywhere to look</dd></div>
+              <div><dt>⤴ button</dt><dd>Jump</dd></div>
+              <div><dt>🐾 button</dt><dd>Eat or pounce</dd></div>
+            </dl>
+          </div>
+        </div>
+        <button id="btn-play" class="big-button" type="button">Play</button>
+        <p class="best" id="start-best" hidden></p>
+      </div>
+    </section>
+
+    <section id="screen-pause" class="screen" aria-labelledby="pause-title" hidden>
+      <div class="card card-small" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <h2 id="pause-title">😴 Cat nap</h2>
+        <p>The game is paused. <span class="desktop-only">Press <kbd>M</kbd> to turn sound on or off.</span></p>
+        <button id="btn-resume" class="big-button" type="button">Resume</button>
+        <button id="btn-restart" class="ghost-button" type="button">Restart</button>
+      </div>
+    </section>
+
+    <section id="screen-choice" class="screen screen-choice" hidden>
+      <div class="card" role="dialog" aria-modal="true" aria-labelledby="choice-title" aria-describedby="choice-text" id="choice-dialog" tabindex="-1">
+        <p class="eyebrow">A visitor at the cat flap</p>
+        <h2 id="choice-title">🐈 Biscuit strolls in</h2>
+        <p id="choice-text">
+          The ginger tom from next door has squeezed through your cat flap and is eyeing your snacks. What do you do?
+        </p>
+        <div class="choice-grid">
+          <button id="btn-befriend" class="choice-button choice-friend" type="button">
+            <span class="choice-emoji" aria-hidden="true">💛</span>
+            <span class="choice-title">Befriend <kbd>B</kbd></span>
+            <span class="choice-detail">+40 points now. Biscuit stays and catches mice for you.</span>
+          </button>
+          <button id="btn-fight" class="choice-button choice-fight" type="button">
+            <span class="choice-emoji" aria-hidden="true">⚔️</span>
+            <span class="choice-title">Fight <kbd>F</kbd></span>
+            <span class="choice-detail">Pounce on him 3 times for +160 and double points — but his swipes cost you, and if you dither he steals your best snack.</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-over" class="screen" hidden>
+      <div class="card" role="dialog" aria-modal="true" aria-labelledby="over-title">
+        <p class="eyebrow" id="over-verdict"></p>
+        <h2 id="over-title"></h2>
+        <div class="final-score">
+          <span class="final-number" id="over-score">0</span>
+          <span class="final-rank" id="over-rank"></span>
+        </div>
+        <ul class="stat-grid">
+          <li><span aria-hidden="true">🍗</span><b id="over-food">0/10</b><small>snacks eaten</small></li>
+          <li><span aria-hidden="true">🐭</span><b id="over-mice">0</b><small>mice caught</small></li>
+          <li><span aria-hidden="true">🔥</span><b id="over-combo">0</b><small>best combo</small></li>
+        </ul>
+        <p id="over-rival" class="rival-line"></p>
+        <p class="best" id="over-best"></p>
+        <button id="btn-again" class="big-button" type="button">Play again</button>
+      </div>
+    </section>
+
+    <noscript><p class="noscript">Whiskers at Home needs JavaScript and WebGL to run.</p></noscript>
+    <div id="fatal" class="screen" hidden><div class="card card-small"><h2>😿 Cannot start</h2><p id="fatal-text"></p></div></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

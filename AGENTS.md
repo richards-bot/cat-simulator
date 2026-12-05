@@ -31,7 +31,7 @@ This file exists for compatibility with tools that look for AGENTS.md.
 - Avoid "ready to push when you are" handoffs when the workflow expects the agent to publish changes
 - If push fails in a repo that expects remote publication, resolve and retry or explain the blocker explicitly
 
-<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:1105d646 -->
+<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
 ## Beads Issue Tracker
 
 This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
@@ -75,6 +75,7 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 
    # Team-maintainer opt-in only, unless current instructions forbid it:
    git pull --rebase
+   bd dolt push
    git push
    git status
    ```

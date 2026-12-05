@@ -68,7 +68,9 @@ export function updateNaps(g, input, dt, events) {
 
   const { naps, player } = g;
   if (naps.active) {
-    if (wantsToMove(input) || !player.onGround) {
+    // The nap belongs to the place it started in: a sleeper that has been moved off it has not napped there.
+    const stillThere = !naps.active.spot || isOnSpot(player, naps.active.spot);
+    if (wantsToMove(input) || !player.onGround || !stillThere) {
       interruptNap(g, events);
       return false;
     }
@@ -77,6 +79,8 @@ export function updateNaps(g, input, dt, events) {
     return naps.active !== null;
   }
   if (input.nap && player.onGround && player.pounceTimer <= 0 && player.eatTimer <= 0) {
+    // Curling up stops the cat dead, so a running start cannot carry it off the spot while it sleeps.
+    Object.assign(player, { vx: 0, vz: 0, dashX: 0, dashZ: 0 });
     naps.active = { spot, timer: NAP.duration };
     events.push({ type: 'napStart', spot });
     return true;

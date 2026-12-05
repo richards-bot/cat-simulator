@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { NAP } from '../../src/game/config.js';
+import { NAP, PLAYER } from '../../src/game/config.js';
 import { createGame, updateGame } from '../../src/game/game-state.js';
 import { currentSpot, isNapping } from '../../src/game/naps.js';
 
@@ -161,5 +161,71 @@ describe('napping', () => {
     const again = run(game, NAP.duration + 0.2, pressNap);
     expect(ofType(again, 'allNapped')).toHaveLength(0);
     expect(game.score.total).toBe(total);
+  });
+});
+
+describe('napping only counts where the cat actually sleeps', () => {
+  // The sunbeam is a patch of open floor, so nothing but the rules stops a cat sliding off it.
+  const onSpot = (game, spot) => Math.hypot(game.player.x - spot.x, game.player.z - spot.z) <= spot.r + NAP.reachMargin;
+
+  /** Sprints east across the sunbeam and lets go of the stick just before its far edge. */
+  function sprintAcross(game, spot) {
+    Object.assign(game.player, { x: spot.x - 1.3, y: spot.y, z: spot.z, vx: 0, vy: 0, vz: 0, onGround: true });
+    for (let frame = 0; frame < 120 && game.player.x < spot.x + spot.r - 0.05; frame += 1) {
+      updateGame(game, { ...idle, yaw: -Math.PI / 2, moveZ: 1, sprint: true }, DT);
+    }
+    expect(game.player.vx).toBeGreaterThan(PLAYER.sprintSpeed * 0.9);
+    expect(onSpot(game, spot)).toBe(true);
+  }
+
+  it('a cat that runs onto a spot and curls up stops there instead of sliding off it', () => {
+    const game = newGame();
+    const spot = game.naps.spots.find((s) => s.id === 'sunbeam');
+    sprintAcross(game, spot);
+
+    const events = run(game, NAP.duration + 0.3, pressNap);
+    expect(ofType(events, 'napStart')[0].spot.id).toBe('sunbeam');
+    expect(ofType(events, 'napInterrupted')).toHaveLength(0);
+    // Whatever is paid for was slept on: the cat is still inside the spot when the nap ends.
+    expect(ofType(events, 'napDone')[0]).toMatchObject({ spot: { id: 'sunbeam' }, award: { points: spot.points } });
+    expect(onSpot(game, spot)).toBe(true);
+    expect(Math.hypot(game.player.vx, game.player.vz)).toBe(0);
+  });
+
+  it('carries no leftover pounce speed into a nap', () => {
+    const game = newGame();
+    const spot = sitOn(game, 'sunbeam');
+    Object.assign(game.player, { x: spot.x + spot.r, dashX: 3 });
+    const events = run(game, NAP.duration + 0.3, pressNap);
+    expect(ofType(events, 'napDone')[0].award.points).toBe(spot.points);
+    expect(game.player.x).toBeCloseTo(spot.x + spot.r, 5);
+  });
+
+  it('is cut short, unpaid, if the sleeping cat ends up off its spot', () => {
+    const game = newGame();
+    const spot = sitOn(game, 'sunbeam');
+    run(game, 0.5, pressNap);
+    expect(isNapping(game)).toBe(true);
+    const beforeShove = game.score.total;
+    // Something shoves the sleeper clear of the sunbeam without waking it any other way.
+    game.player.dashX = 6;
+    const events = run(game, NAP.duration + 0.3);
+    expect(onSpot(game, spot)).toBe(false);
+    expect(ofType(events, 'napInterrupted')).toHaveLength(1);
+    expect(ofType(events, 'napDone')).toHaveLength(0);
+    expect(spot.napped).toBe(false);
+    expect(game.stats.napsTaken).toBe(0);
+    expect(game.score.total).toBe(beforeShove);
+  });
+
+  it('does not pay for a spot the cat slid onto after dozing off beside it', () => {
+    const game = newGame();
+    const spot = game.naps.spots.find((s) => s.id === 'sunbeam');
+    Object.assign(game.player, { x: spot.x - spot.r - 0.6, y: spot.y, z: spot.z, vx: 0, vy: 0, vz: 0, onGround: true });
+    run(game, 0.3, pressNap);
+    game.player.dashX = 6;
+    const [done] = ofType(run(game, NAP.duration + 0.3), 'napDone');
+    expect(done).toMatchObject({ spot: null, award: null });
+    expect(spot.napped).toBe(false);
   });
 });

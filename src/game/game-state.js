@@ -1,5 +1,6 @@
 import { EXPLORE, MOUSE, PLAYER, RIVAL, ROUND, UPPER } from './config.js';
-import { buildColliders, flaps, foodSpots, mouseHoles, napSpots, upperMouseHoles, zoneAt } from './layout/index.js';
+import { createGary, dropGift, garyAction, updateGary } from './gary.js';
+import { buildColliders, flaps, foodSpots, garySpot, giftSpots, mouseHoles, napSpots, upperMouseHoles, zoneAt } from './layout/index.js';
 import { createMouse, updateMouse } from './mice.js';
 import { createNaps, interruptNap, updateNaps } from './naps.js';
 import { buildNavGrid } from './nav.js';
@@ -67,6 +68,7 @@ export function createGame(options = {}) {
     boost: 0,
     naps: createNaps(napSpots),
     puzzles: createPuzzles(createRng(seed ^ PUZZLE_SEED_SALT), colliders),
+    gary: createGary(garySpot, giftSpots),
     zone: 'home',
     visited: { home: true, yard: false, upper: false },
     flapSides: flaps.map(() => 0),
@@ -79,6 +81,8 @@ export function createGame(options = {}) {
       spotsFound: 0,
       napsTaken: 0,
       puzzlesSolved: 0,
+      giftsGiven: 0,
+      garyFlops: 0,
     },
   };
   for (const level of g.levels) {
@@ -128,7 +132,7 @@ function handleAction(g, events) {
   const p = g.player;
   const food = p.eatTimer <= 0 ? findEdibleFood(g) : null;
   if (food) eat(g, food, events);
-  else if (puzzleAction(g, events)) p.pounceCooldown = Math.max(p.pounceCooldown, PLAYER.pounceCooldown / 2);
+  else if (puzzleAction(g, events) || garyAction(g, events)) p.pounceCooldown = Math.max(p.pounceCooldown, PLAYER.pounceCooldown / 2);
   else if (p.pounceCooldown <= 0) pounce(g, events);
 }
 
@@ -188,6 +192,7 @@ function takeHit(g, hit, events) {
   p.onGround = false;
   g.stats.hitsTaken += 1;
   interruptNap(g, events);
+  dropGift(g, events);
   events.push({ type: 'playerHit', lost: penalize(g.score, RIVAL.hitPenalty) });
 }
 
@@ -296,6 +301,9 @@ export function summarize(g) {
     napsTotal: g.naps.spots.length,
     puzzlesSolved: g.stats.puzzlesSolved,
     puzzlesTotal: PUZZLE_IDS.length,
+    giftsGiven: g.stats.giftsGiven,
+    giftsTotal: g.gary.gifts.length,
+    garyFlops: g.stats.garyFlops,
     zonesVisited: Object.values(g.visited).filter(Boolean).length,
   };
 }
@@ -318,6 +326,7 @@ export function updateGame(g, input, dt) {
   events.push(...stepPlayer(p, g.colliders, asleep ? STILL : movementIntent(p, input), dt));
   resolvePounce(g, events);
   updatePuzzles(g, dt, events);
+  updateGary(g, dt, events);
   trackTravel(g, events);
   updateMice(g, dt, events);
   updateRivalCat(g, dt, events);

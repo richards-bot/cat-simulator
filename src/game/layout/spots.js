@@ -61,6 +61,21 @@ export const napSpots = [
   { id: 'doormat', zone: 'upper', name: 'doormat on the morning post', emoji: '✉️', points: 25, x: -18.72, y: 0, z: -7.2, r: 0.4 },
 ];
 
+/** Gary loafs on the round rug in the small bedroom, facing the door, under the world map. */
+export const garySpot = { x: -17.9, y: U, z: 0.4, heading: -2.57 };
+
+/**
+ * Presents for Gary. Each can be carried to him once; the further it has to come, the more
+ * thoughtful it is and the more it scores. `thanks` is what Gary makes of it.
+ */
+export const giftSpots = [
+  { id: 'sock', name: 'odd sock', emoji: '🧦', points: 15, x: -21.0, y: U, z: 0.6, hint: 'big bedroom floor, upstairs', thanks: 'Gary rests his chin on the sock. It smells of feet. Perfect.' },
+  { id: 'duck', name: 'rubber duck', emoji: '🦆', points: 10, x: -15.3, y: U, z: 0.5, hint: 'upstairs bathroom floor', thanks: 'Gary and the duck regard each other. The duck blinks first.' },
+  { id: 'feather', name: 'pigeon feather', emoji: '🪶', points: 20, x: -9.3, y: 0, z: -2.6, hint: 'out in the yard', thanks: 'Gary sneezes at the feather, then tucks it under a paw for later.' },
+  { id: 'ribbon', name: 'red ribbon', emoji: '🎀', points: 25, x: 3.2, y: 0, z: 1.6, hint: 'your bedroom floor, back home', thanks: 'Gary bats the ribbon exactly once. For Gary, that is a workout.' },
+  { id: 'fish', name: 'squeaky toy fish', emoji: '🐠', points: 30, x: 5.9, y: 0, z: -2.9, hint: 'far end of your kitchen, back home', thanks: 'All the way from your kitchen! Gary squeaks it once and purrs like a tractor.' },
+];
+
 /** Warm pools of light on the floor (and where the low sun slants in from). Decorative. */
 export const sunbeams = [
   { x: -16.5, y: U, z: -6.75, w: 1.5, d: 1.5, fromZ: -7.6 },

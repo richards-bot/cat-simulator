@@ -131,6 +131,27 @@ export const NAP = Object.freeze({
   cancelStick: 0.25,
 });
 
+// Gary lives upstairs. He is far too lazy to fight: he can only be nudged over and given presents.
+export const GARY = Object.freeze({
+  name: 'Gary',
+  reach: 0.85,
+  heightTolerance: 0.5,
+  // A pounce has to land almost on top of him to bowl him over.
+  pounceReach: 0.55,
+  meetRadius: 2.4,
+  rollTime: 0.7,
+  bellyTime: 2.6,
+  recoverTime: 1.1,
+  // Only the first flop pays; after that it is just for fun.
+  firstFlopPoints: 10,
+  giftReach: 0.7,
+  giftHeightTolerance: 0.4,
+  allGiftsBonus: 50,
+  // Presents he has been given are laid out in an arc in front of him.
+  hoardRadius: 0.5,
+  hoardSpread: 0.5,
+});
+
 export const EXPLORE = Object.freeze({ zonePoints: 15 });
 
 export const PUZZLE = Object.freeze({

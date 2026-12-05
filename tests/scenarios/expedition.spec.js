@@ -102,8 +102,13 @@ test.describe('desktop: Biscuit calls while the cat is out', () => {
     expect((await progress(page)).zone).toBe('yard');
     expect(out.rival.state).toBe('outside');
 
-    // Stay out well past the point where he used to force his question on a cat that was not there.
-    await page.waitForFunction((t) => window.__catSim.game.elapsed > t, RIVAL_DELAY + FORCE_CHOICE_TIME + 12, { timeout: 90_000 });
+    // Software WebGL can run below 10 fps, so the frame-time cap slows game time.
+    // Advance the real simulation in normal steps, stopping on any premature choice.
+    await page.evaluate((target) => {
+      const sim = window.__catSim;
+      sim.advance(Math.max(0, target - sim.game.elapsed));
+    }, RIVAL_DELAY + FORCE_CHOICE_TIME + 12);
+    expect(await page.evaluate(() => window.__catSim.game.elapsed)).toBeGreaterThanOrEqual(RIVAL_DELAY + FORCE_CHOICE_TIME + 12 - 0.001);
     const waiting = await snapshot(page);
     expect(waiting.state).toBe('playing');
     expect(waiting.rival.state).toBe('waiting');

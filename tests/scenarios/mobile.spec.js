@@ -199,7 +199,8 @@ test.describe('mobile: the wider world by touch', () => {
 
     await walkRouteByTouch(page, [
       { x: -9.9, z: 4.7, y: 0 },
-      { x: -10.9, z: 4.7, y: 0 },
+      // Allow room for the arrival radius and braking before the first tread at z=4.16.
+      { x: -10.9, z: 5.0, y: 0, precise: true },
       { x: -10.9, z: -1.6, y: 3 },
       { x: -12.6, z: -1.6, y: 3 },
     ]);

@@ -221,6 +221,16 @@ function boot() {
     flapAngleOf: (id) => view.flapAngle(id),
     /** Draws a frame and counts its distinct colours in the same task, so the read cannot race the compositor. */
     sampleColours: () => view.sampleColours(game),
+    /** Advance the real simulation in bounded steps, stopping if an event changes app state. */
+    advance(seconds) {
+      const { yaw, pitch } = game.player;
+      const input = { moveX: 0, moveZ: 0, yaw, pitch, jump: false, action: false, nap: false, sprint: false };
+      while (seconds > 0 && appState === 'playing') {
+        const step = Math.min(seconds, MAX_STEP);
+        react(updateGame(game, input, step));
+        seconds -= step;
+      }
+    },
     teleport(x, y, z, yaw = game.player.yaw, pitch = 0) {
       Object.assign(game.player, { x, y, z, vx: 0, vy: 0, vz: 0, dashX: 0, dashZ: 0 });
       controls.setView(yaw, pitch);

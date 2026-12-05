@@ -291,7 +291,8 @@ export async function walkRouteByTouch(page, route) {
       const player = await position(page);
       trail.add(player);
       const { distance, error } = bearingTo(player, point);
-      if (reached(distance, closest, TOUCH_STEER.arrive)) break;
+      // Narrow-route alignment points cannot be satisfied by brushing past.
+      if (point.precise ? distance < TOUCH_STEER.arrive : reached(distance, closest, TOUCH_STEER.arrive)) break;
       closest = Math.min(closest, distance);
       if (Date.now() > deadline) {
         await send('touchEnd', []);
@@ -316,6 +317,10 @@ export async function walkRouteByTouch(page, route) {
       }
     }
     if (point.y !== undefined) {
+      // Brake before checking: the held joystick can carry the cat onto the next tread.
+      thumb = rest;
+      await send('touchMove', [thumb]);
+      await atRest(page);
       await page.waitForFunction(() => window.__catSim.game.player.onGround);
       expect((await position(page)).y, `height at ${point.x}, ${point.z}. Path: ${trail.text()}`).toBeCloseTo(point.y, 1);
     }

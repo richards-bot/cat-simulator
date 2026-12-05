@@ -198,6 +198,8 @@ Biscuit was already described as "the ginger tom from next door", so Gary is mad
 ### Consequences
 No new buttons or keys. Browser tests can assert the roll from what was drawn. Gary is scenery for mice and for collision: they and the player pass through him.
 
+Gary is only drawn from places with a line of sight to him: his own storey, no further east than his bedroom's east wall. Drawing him everywhere made an existing scenario (jumping onto the upstairs sofa) land on the backrest about one run in three when two browsers shared the machine, although steady frame rate was unchanged; hiding only his model restored the previous behaviour exactly (0 of 30 against 10 of 30). The likely cause is his materials' first draw landing mid-jump, but that was not proven. His name tag, which is drawn over walls, shows within 6 m only.
+
 ## ADR-012: The world map is sized from the wall, and checked on screen
 
 **Date:** 2026-12-05 | **Status:** Accepted

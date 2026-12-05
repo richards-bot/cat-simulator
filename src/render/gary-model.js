@@ -115,7 +115,7 @@ export function createGaryModel() {
     label.material.needsUpdate = true;
   };
 
-  return { group, roller, head, ears, closed, open, tail, legs, setLabel };
+  return { group, roller, head, ears, closed, open, tail, legs, label, setLabel };
 }
 
 const GIFT_BUILDERS = {

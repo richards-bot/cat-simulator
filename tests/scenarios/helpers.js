@@ -261,3 +261,70 @@ export async function waitForChoice(page) {
   // Choices are locked briefly so a stray key press cannot pick one.
   await expect(page.locator('#btn-befriend')).toBeEnabled();
 }
+
+/** Yaw that points the camera from one floor position at another. */
+export const yawTowards = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
+
+/** Lets the game run for a moment of game time, e.g. so the camera settles after a teleport. */
+export async function letGameRun(page, seconds = 0.6) {
+  const until = (await page.evaluate(() => window.__catSim.game.elapsed)) + seconds;
+  await page.waitForFunction((t) => window.__catSim.game.elapsed >= t, until);
+}
+
+/** Gary, his gifts and what the cat is carrying, read through the debug hook. */
+export function garyState(page) {
+  return page.evaluate(() => {
+    const { game, garyRoll } = window.__catSim;
+    const { gary } = game;
+    return {
+      x: gary.x,
+      y: gary.y,
+      z: gary.z,
+      state: gary.state,
+      roll: gary.roll,
+      drawnRoll: garyRoll,
+      flops: gary.flops,
+      given: gary.given,
+      carrying: gary.carrying?.id ?? null,
+      gifts: Object.fromEntries(gary.gifts.map((gift) => [gift.id, { state: gift.state, x: gift.x, y: gift.y, z: gift.z }])),
+    };
+  });
+}
+
+const PIXEL_KINDS = {
+  ginger: (r, g, b) => r > 150 && r - g > 50 && g - b > 25,
+  ocean: (r, g, b) => b - r > 60 && b - g > 25,
+  land: (r, g, b) => g - r > 12 && g - b > 12,
+};
+
+/**
+ * Looks at a freshly drawn frame: where the box spanned by the given world points lands on
+ * screen (as fractions of the frame), and what share of the pixels inside it are of each kind.
+ */
+export function lookAtBox(page, corners) {
+  return page.evaluate(
+    ([points]) => {
+      const frame = window.__catSim.inspect(points, 192, 108);
+      const clamp = (value) => Math.max(0, Math.min(1, value));
+      const us = frame.points.map((p) => p.u);
+      const vs = frame.points.map((p) => p.v);
+      const box = { u0: Math.min(...us), u1: Math.max(...us), v0: Math.min(...vs), v1: Math.max(...vs) };
+      const x0 = Math.ceil(clamp(box.u0) * frame.width);
+      const x1 = Math.floor(clamp(box.u1) * frame.width);
+      const y0 = Math.ceil(clamp(box.v0) * frame.height);
+      const y1 = Math.floor(clamp(box.v1) * frame.height);
+      const inside = [];
+      for (let y = y0; y < y1; y += 1) {
+        for (let x = x0; x < x1; x += 1) inside.push(frame.pixels.slice((y * frame.width + x) * 4, (y * frame.width + x) * 4 + 3));
+      }
+      return { box, inFront: frame.points.every((p) => p.inFront), inside, width: frame.width, height: frame.height };
+    },
+    [corners],
+  ).then(({ inside, ...view }) => ({
+    ...view,
+    pixels: inside.length,
+    share: Object.fromEntries(
+      Object.entries(PIXEL_KINDS).map(([kind, test]) => [kind, inside.filter(([r, g, b]) => test(r, g, b)).length / (inside.length || 1)]),
+    ),
+  }));
+}

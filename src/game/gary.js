@@ -125,8 +125,8 @@ export function updateGary(g, dt, events) {
   tumble(gary, dt, events);
   if (gary.carrying) {
     // Held in the mouth: just ahead of the nose, where the player can see it.
-    gary.carrying.x = player.x - Math.sin(player.yaw) * 0.3;
-    gary.carrying.y = player.y + 0.1;
-    gary.carrying.z = player.z - Math.cos(player.yaw) * 0.3;
+    gary.carrying.x = player.x - Math.sin(player.yaw) * GARY.carryAhead;
+    gary.carrying.y = player.y + GARY.carryHeight;
+    gary.carrying.z = player.z - Math.cos(player.yaw) * GARY.carryAhead;
   }
 }

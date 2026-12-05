@@ -10,6 +10,9 @@ const RIVAL_TRACKED_STATES = new Set(['entering', 'waiting', 'choice', 'fight', 
 const ACTION_BUTTON = {
   eat: { label: 'Eat', icon: '🍽️' },
   bat: { label: 'Bat', icon: '🐾' },
+  pickup: { label: 'Pick up', icon: '🎁' },
+  give: { label: 'Give', icon: '🎁' },
+  nudge: { label: 'Nudge', icon: '🐾' },
   pounce: { label: 'Pounce', icon: '🐾' },
 };
 
@@ -52,6 +55,7 @@ export function createHud() {
     combo: byId('combo'),
     boost: byId('boost'),
     friend: byId('friend'),
+    carry: byId('carry'),
     scent: byId('scent'),
     scentArrow: byId('scent-arrow'),
     scentLabel: byId('scent-label'),
@@ -122,6 +126,10 @@ export function createHud() {
     friend: cached((visible) => {
       el.friend.hidden = !visible;
     }),
+    carry: cached((text) => {
+      el.carry.hidden = !text;
+      el.carry.textContent = text;
+    }),
     scentLabel: cached((text) => {
       el.scent.hidden = !text;
       el.scentLabel.textContent = text;
@@ -168,6 +176,8 @@ export function createHud() {
     set.combo(score.combo >= 1 ? `🔥 Next ×${comboMultiplier(score.combo + 1)}` : '');
     set.boost(game.boost > 0 ? `👑 Double points ${Math.ceil(game.boost)}s` : '');
     set.friend(game.rival.state === 'friend');
+    const gift = game.gary.carrying;
+    set.carry(gift ? `${gift.emoji} Carrying the ${gift.name}` : '');
   }
 
   function updateTrackers(game) {

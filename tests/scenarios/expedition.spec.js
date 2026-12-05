@@ -299,7 +299,7 @@ test.describe('desktop: puzzles', () => {
     await play(page);
     await page.keyboard.press('KeyP');
     await expect(page.locator('#pause-progress')).toHaveText('🧩 0/4 puzzles · 💤 0/13 naps');
-    await expect(page.locator('#pause-hints li')).toHaveCount(5);
+    await expect(page.locator('#pause-hints li')).toHaveCount(6);
     await expect(page.locator('#pause-hints')).toContainText('Red dot: pounce on it — it is by the coffee table');
   });
 });

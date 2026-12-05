@@ -147,6 +147,8 @@ export const GARY = Object.freeze({
   giftReach: 0.7,
   giftHeightTolerance: 0.4,
   allGiftsBonus: 50,
+  carryAhead: 0.34,
+  carryHeight: 0.04,
   // Presents he has been given are laid out in an arc in front of him.
   hoardRadius: 0.5,
   hoardSpread: 0.5,

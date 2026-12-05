@@ -1,5 +1,6 @@
 import { FLAP, RIVAL } from '../game/config.js';
 import { flaps } from '../game/layout/index.js';
+import { createGaryActor } from './gary-actor.js';
 import { createCatModel, createFlapModel, createFoodModel, createMouseModel } from './models.js';
 
 const FLAP_OPEN_ANGLE = 1.15;
@@ -35,6 +36,7 @@ export function createActors(scene) {
   const cat = createCatModel();
   // One swinging panel per cat flap; index 0 is the home flap Biscuit uses.
   const flapDoors = flaps.map((flap) => ({ flap, model: createFlapModel(flap), angle: 0, velocity: 0 }));
+  const gary = createGaryActor(scene);
   let labelText = '';
   let sit = 0;
   let stride = 0;
@@ -53,6 +55,7 @@ export function createActors(scene) {
     }
     cat.group.visible = false;
     labelText = '';
+    gary.reset();
     for (const door of flapDoors) Object.assign(door, { angle: 0, velocity: 0 });
   }
 
@@ -162,8 +165,9 @@ export function createActors(scene) {
     syncFoods(game, time);
     syncMice(game, time, dt);
     syncRival(game, time, dt);
+    gary.sync(game, time, dt);
     syncFlaps(game, dt);
   }
 
-  return { reset, sync, rattleFlap, flapAngle: (id = 'home') => flapDoors.find((door) => door.flap.id === id).angle };
+  return { reset, sync, rattleFlap, garyRoll: gary.roll, flapAngle: (id = 'home') => flapDoors.find((door) => door.flap.id === id).angle };
 }

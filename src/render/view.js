@@ -240,19 +240,40 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     effects.burst(x - Math.sin(yaw) * 0.25, y + 0.3, z - Math.cos(yaw) * 0.25, { glyph: 'zed', colors: DREAMS, count: 1, speed: 0.12, lift: 0.35, gravity: -0.15, life: 1.3, size: 0.09 });
   }
 
-  /** Renders a frame and counts the distinct colours in it. Used by browser tests to prove the scene drew. */
-  function sampleColours(game) {
+  /** Renders a frame and reads it back, scaled down to width × height, as RGBA bytes. */
+  function grabFrame(game, width, height) {
     render(game, 0, false);
     const probe = document.createElement('canvas');
-    probe.width = SAMPLE_SIZE;
-    probe.height = SAMPLE_SIZE;
+    probe.width = width;
+    probe.height = height;
     const context = probe.getContext('2d');
     // Same task as the render call, so the drawing buffer has not been handed to the compositor yet.
-    context.drawImage(canvas, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
-    const { data } = context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+    context.drawImage(canvas, 0, 0, width, height);
+    return context.getImageData(0, 0, width, height).data;
+  }
+
+  /** Renders a frame and counts the distinct colours in it. Used by browser tests to prove the scene drew. */
+  function sampleColours(game) {
+    const data = grabFrame(game, SAMPLE_SIZE, SAMPLE_SIZE);
     const colours = new Set();
     for (let i = 0; i < data.length; i += 4) colours.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
     return colours.size;
+  }
+
+  /**
+   * For browser tests that check what is on screen: a small copy of the frame, plus where the
+   * given world points [x, y, z] land in it (u, v from the top-left corner, 0..1 when on screen).
+   */
+  function inspect(game, points, width = 96, height = 54) {
+    const pixels = Array.from(grabFrame(game, width, height));
+    const spot = new THREE.Vector3();
+    const projected = points.map(([x, y, z]) => {
+      spot.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+      const inFront = spot.z < 0;
+      spot.applyMatrix4(camera.projectionMatrix);
+      return { u: (spot.x + 1) / 2, v: (1 - spot.y) / 2, inFront };
+    });
+    return { width, height, pixels, points: projected };
   }
 
   /** Slow fly-around used behind the title screen. */
@@ -343,6 +364,30 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
       const { x, y, z } = game.puzzles.yarn;
       effects.burst(x, y + 0.1, z, { glyph: 'puff', colors: ['#ff8fb8', '#fffaf0'], count: 6, lift: 0.4, gravity: 0.5, size: 0.08 });
     },
+    garyMet: (_, game) => {
+      const { x, y, z } = game.gary;
+      effects.burst(x, y + 0.45, z, { glyph: 'zed', colors: DREAMS, count: 2, speed: 0.1, lift: 0.4, gravity: -0.15, life: 1.4, size: 0.09 });
+    },
+    garyFlop: (_, game) => {
+      const { x, y, z } = game.gary;
+      effects.burst(x, y + 0.05, z, { glyph: 'puff', colors: ['#fffaf0', '#f2c9a0'], count: 7, lift: 0.4, gravity: 0.5, speed: 0.9, size: 0.09, life: 0.6 });
+      effects.burst(x, y + 0.35, z, { glyph: 'star', colors: STARS, count: 6, speed: 0.7, lift: 1.2, size: 0.06 });
+    },
+    garyUp: (_, game) => {
+      const { x, y, z } = game.gary;
+      effects.burst(x, y + 0.4, z, { glyph: 'zed', colors: DREAMS, count: 1, speed: 0.05, lift: 0.4, gravity: -0.15, life: 1.3, size: 0.09 });
+    },
+    giftPicked: ({ gift }) => {
+      effects.burst(gift.x, gift.y + 0.12, gift.z, { glyph: 'spark', colors: ['#ff8fb8', '#fffaf0'], count: 8, speed: 0.6, lift: 1.1, gravity: 1.5, size: 0.07, life: 0.8 });
+    },
+    giftGiven: (_, game) => {
+      const { x, y, z } = game.gary;
+      effects.burst(x, y + 0.4, z, { glyph: 'heart', colors: HEARTS, count: 12, gravity: -0.6, lift: 0.8, life: 1.4, speed: 0.6, size: 0.09 });
+    },
+    allGifts: (_, game) => {
+      const { x, y, z } = game.gary;
+      effects.burst(x, y + 0.3, z, { glyph: 'star', colors: STARS, count: 24, speed: 2, lift: 2.4, size: 0.09, life: 1.1 });
+    },
     puzzleSolved: (_, game) => {
       const { x, y, z } = game.player;
       effects.burst(x, y + 0.3, z, { glyph: 'star', colors: STARS, count: 26, speed: 2, lift: 2.6, size: 0.09, life: 1.1 });
@@ -355,5 +400,5 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
   }
 
   resize();
-  return { render, renderMenu, handleEvents, reset, resize, camera, sampleColours, flapAngle: actors.flapAngle, qualityStep: () => quality.step };
+  return { render, renderMenu, handleEvents, reset, resize, camera, sampleColours, inspect, garyRoll: actors.garyRoll, flapAngle: actors.flapAngle, qualityStep: () => quality.step };
 }

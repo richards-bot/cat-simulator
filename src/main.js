@@ -211,6 +211,12 @@ function boot() {
     get qualityStep() {
       return view.qualityStep();
     },
+    /** How far over Gary is drawn, in radians: 0 loafing, π on his back. */
+    get garyRoll() {
+      return view.garyRoll();
+    },
+    /** A small copy of a freshly drawn frame and where the given world points fall in it. */
+    inspect: (points = [], width, height) => view.inspect(game, points, width, height),
     /** Angle of a cat flap's swinging panel: 'home' or 'upper'. */
     flapAngleOf: (id) => view.flapAngle(id),
     /** Draws a frame and counts its distinct colours in the same task, so the read cannot race the compositor. */

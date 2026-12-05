@@ -89,6 +89,7 @@ export function createScreens(handlers) {
       byId('over-puzzles').textContent = `${summary.puzzlesSolved}/${summary.puzzlesTotal}`;
       byId('over-naps').textContent = `${summary.napsTaken}/${summary.napsTotal}`;
       byId('over-rival').textContent = text.rival;
+      byId('over-gary').textContent = text.gary;
       byId('over-best').textContent = isNewBest ? `🏆 New best score: ${best}!` : `🏆 Best score: ${best}`;
     },
     fatal(message) {

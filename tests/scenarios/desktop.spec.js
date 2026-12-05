@@ -6,14 +6,14 @@ test.describe('desktop: keyboard and mouse', () => {
   test('start screen explains the objective and controls, then the 3D flat renders at full quality', async ({ page }) => {
     const errors = await openGame(page, FULL_QUALITY);
     await expect(page.getByRole('heading', { name: /Whiskers at Home/ })).toBeVisible();
-    await expect(page.locator('#screen-start')).toContainText('score 300 points');
+    await expect(page.locator('#screen-start')).toContainText('score 600 points');
     await expect(page.locator('#help-desktop')).toContainText('Jump');
     await expect(page.locator('#touch-controls')).toBeHidden();
 
     await play(page);
     await expect(page.locator('#screen-start')).toBeHidden();
     await expect(page.locator('#score')).toHaveText('0');
-    await expect(page.locator('#timer')).toHaveText(/3:(30|29)/);
+    await expect(page.locator('#timer')).toHaveText(/(8:00|7:5\d)/);
     await expect(page.locator('#scent')).toContainText('Sausage');
     expect(await countCanvasColours(page)).toBeGreaterThan(40);
     expect(errors).toEqual([]);
@@ -47,14 +47,19 @@ test.describe('desktop: keyboard and mouse', () => {
     await openGame(page);
     await play(page);
     await teleport(page, -3, 0, 1.75, Math.PI);
+    // Hold forward until the cat is over the seat, then let go and land. Letting go after a fixed
+    // 250 ms of real time dropped it short of the sofa whenever the machine ran the game slowly.
     await page.keyboard.down('KeyW');
     await page.keyboard.press('Space');
-    await page.waitForTimeout(250);
+    await page.waitForFunction(() => window.__catSim.game.player.z > 2.2);
     await page.keyboard.up('KeyW');
     await page.waitForFunction(() => {
       const { player } = window.__catSim.game;
       return player.onGround && player.y >= 0.42;
     });
+    const landed = await snapshot(page);
+    expect(landed.player.z).toBeGreaterThan(2.1);
+    expect(landed.player.z).toBeLessThan(3.2);
   });
 
   test('finds food, eats it with E and scores', async ({ page }) => {
@@ -65,7 +70,7 @@ test.describe('desktop: keyboard and mouse', () => {
     await page.keyboard.press('KeyE');
     await expect(page.locator('.popup').first()).toContainText('+10');
     await expect(page.locator('#score')).toHaveText('10');
-    await expect(page.locator('#food-count')).toHaveText('1/10');
+    await expect(page.locator('#food-count')).toHaveText('1/16');
     await expect(page.locator('#prompt')).toBeHidden();
     await expect(page.locator('#goal-bar')).toHaveAttribute('aria-valuenow', '10');
   });
@@ -137,7 +142,9 @@ test.describe('desktop: the cat-flap encounter', () => {
     await teleport(page, 6.6, 1.75, -4.6, 0);
     await page.waitForFunction(() => window.__catSim.game.stats.friendCatches >= 1, null, { timeout: 40_000 });
     const after = await snapshot(page);
-    expect(after.score).toBe(40 + after.stats.friendCatches * 10);
+    // 40 for the friendship, 5 for discovering that the fridge top is a nap spot, 10 per shared mouse.
+    expect(after.stats.spotsFound).toBe(1);
+    expect(after.score).toBe(40 + 5 + after.stats.friendCatches * 10);
     expect(after.stats.hitsTaken).toBe(0);
     expect(after.rival.state).toBe('friend');
   });
@@ -194,14 +201,14 @@ test.describe('desktop: round end and replay', () => {
     await expect(page.locator('#screen-over')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('#over-score')).toHaveText('10');
     await expect(page.locator('#over-rank')).toContainText('Sleepy Kitten');
-    await expect(page.locator('#over-verdict')).toContainText('290 points short');
-    await expect(page.locator('#over-food')).toHaveText('1/10');
+    await expect(page.locator('#over-verdict')).toContainText('590 points short');
+    await expect(page.locator('#over-food')).toHaveText('1/16');
     await expect(page.locator('#over-best')).toContainText('10');
 
     await page.locator('#btn-again').click();
     await expect(page.locator('#screen-over')).toBeHidden();
     await expect(page.locator('#score')).toHaveText('0');
-    await expect(page.locator('#food-count')).toHaveText('0/10');
+    await expect(page.locator('#food-count')).toHaveText('0/16');
     const fresh = await snapshot(page);
     expect(fresh.state).toBe('playing');
     expect(fresh.remaining).toBeGreaterThan(3);

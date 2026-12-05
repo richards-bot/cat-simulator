@@ -60,25 +60,198 @@ export function faceRival(page, gap = 0.6) {
   }, gap);
 }
 
-/** Counts distinct colours in the WebGL canvas right after a frame is drawn. */
+/**
+ * Counts distinct colours in a freshly drawn frame. The game draws and reads the frame in one
+ * task: reading the canvas from a later animation frame raced the compositor on slow machines
+ * and saw a cleared buffer (one colour), which made this check flaky on hosted CI.
+ */
 export function countCanvasColours(page) {
-  return page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        requestAnimationFrame(() => {
-          const source = document.getElementById('game-canvas');
-          const probe = document.createElement('canvas');
-          probe.width = 64;
-          probe.height = 64;
-          const ctx = probe.getContext('2d');
-          ctx.drawImage(source, 0, 0, 64, 64);
-          const { data } = ctx.getImageData(0, 0, 64, 64);
-          const colours = new Set();
-          for (let i = 0; i < data.length; i += 4) colours.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
-          resolve(colours.size);
-        });
-      }),
-  );
+  return page.evaluate(() => window.__catSim.sampleColours());
+}
+
+const wrapAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+function position(page) {
+  return page.evaluate(() => {
+    const { x, y, z, yaw, onGround } = window.__catSim.game.player;
+    return { x, y, z, yaw, onGround };
+  });
+}
+
+/** How far a point is from the cat, and how far the cat must turn (left positive) to face it. */
+function bearingTo(player, point) {
+  const dx = point.x - player.x;
+  const dz = point.z - player.z;
+  return { distance: Math.hypot(dx, dz), error: wrapAngle(Math.atan2(-dx, -dz) - player.yaw) };
+}
+
+/** Remembers where the cat has just been, so a failed walk can say how it went wrong. */
+function createTrail(limit = 40, spacing = 0.25) {
+  const points = [];
+  return {
+    add({ x, y, z }) {
+      const last = points[points.length - 1];
+      if (last && Math.hypot(x - last.x, y - last.y, z - last.z) < spacing) return;
+      points.push({ x, y, z });
+      if (points.length > limit) points.shift();
+    },
+    text: () => points.map(({ x, y, z }) => `(${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`).join(' '),
+  };
+}
+
+/**
+ * A waypoint counts as reached inside its radius, or once the cat has brushed past it and is
+ * moving away again: on a slow machine a whole step can fall between two looks at the game, and
+ * doubling back for a point already passed is not what a player would do.
+ */
+const PASSING_DISTANCE = 0.6;
+const reached = (distance, closest, radius) => distance < radius || (closest < PASSING_DISTANCE && distance > closest + 0.05);
+
+const STEER = { arrive: 0.2, runBeyond: 1.2, aligned: 0.04, walkWithin: 0.3, mousePerRadian: 1 / 0.0023, legTimeout: 45_000 };
+
+/**
+ * Walks the cat along waypoints the way a player does: W (with Shift) to go, arrow keys for big
+ * turns, small mouse movements for fine aim. Only real input events are used and every decision
+ * is made from the game state, never from wall-clock time, so a slow machine just takes longer.
+ */
+export async function walkRouteByKeyboard(page, route) {
+  const { keyboard, mouse } = page;
+  const held = new Set();
+  const hold = async (key, wanted) => {
+    if (held.has(key) === wanted) return;
+    if (wanted) await keyboard.down(key);
+    else await keyboard.up(key);
+    if (wanted) held.add(key);
+    else held.delete(key);
+  };
+  const { width, height } = page.viewportSize();
+  let mouseX = width / 2;
+  await mouse.move(mouseX, height / 2);
+  const trail = createTrail();
+
+  for (const point of route) {
+    const deadline = Date.now() + STEER.legTimeout;
+    let closest = Infinity;
+    for (;;) {
+      const player = await position(page);
+      trail.add(player);
+      const { distance, error } = bearingTo(player, point);
+      if (reached(distance, closest, STEER.arrive)) break;
+      closest = Math.min(closest, distance);
+      if (Date.now() > deadline) {
+        for (const key of [...held]) await hold(key, false);
+        throw new Error(`Stuck walking to ${point.x}, ${point.z}. Path: ${trail.text()}`);
+      }
+      const size = Math.abs(error);
+      const nudge = -error * STEER.mousePerRadian;
+      const mouseFits = mouseX + nudge > 100 && mouseX + nudge < width - 100;
+      const fine = size <= STEER.walkWithin && mouseFits;
+      await hold('ArrowLeft', !fine && size > STEER.aligned && error > 0);
+      await hold('ArrowRight', !fine && size > STEER.aligned && error < 0);
+      if (fine && size > STEER.aligned) {
+        mouseX += nudge;
+        await mouse.move(mouseX, height / 2);
+      }
+      // Run on the long stretches, walk the last metre so as not to overshoot.
+      await hold('ShiftLeft', size <= STEER.walkWithin && distance > STEER.runBeyond);
+      await hold('KeyW', size <= STEER.walkWithin);
+    }
+    if (point.y !== undefined) {
+      await page.waitForFunction(() => window.__catSim.game.player.onGround);
+      expect((await position(page)).y, `height at ${point.x}, ${point.z}. Path: ${trail.text()}`).toBeCloseTo(point.y, 1);
+    }
+  }
+  for (const key of [...held]) await hold(key, false);
+}
+
+/** Raw multi-touch through the DevTools protocol; Playwright's touchscreen only taps. */
+export async function touchSession(page) {
+  const client = await page.context().newCDPSession(page);
+  return (type, points) =>
+    client.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(({ id, x, y }) => ({ id, x, y, radiusX: 8, radiusY: 8, force: 1 })),
+    });
+}
+
+const TOUCH_STEER = { arrive: 0.25, aligned: 0.05, walkWithin: 0.35, pixelsPerRadian: 1 / 0.0058, maxDrag: 100, push: 70, gentlePush: 36, runBeyond: 1.2 };
+
+/**
+ * Walks the cat along waypoints with two thumbs: the left pushes the joystick forward, the right
+ * drags across the screen to steer. The joystick is let go for sharp turns, as a player would.
+ */
+export async function walkRouteByTouch(page, route) {
+  const send = await touchSession(page);
+  const { width, height } = page.viewportSize();
+  const rest = { id: 1, x: width * 0.22, y: height * 0.8 };
+  // Full push runs; a gentler push walks, for the last stretch before a waypoint.
+  const pushed = { ...rest, y: rest.y - TOUCH_STEER.push };
+  const eased = { ...rest, y: rest.y - TOUCH_STEER.gentlePush };
+  const look = { id: 2, x: width * 0.66, y: height * 0.42 };
+  let thumb = rest;
+  await send('touchStart', [thumb]);
+  const trail = createTrail();
+
+  for (const point of route) {
+    const deadline = Date.now() + STEER.legTimeout;
+    let closest = Infinity;
+    for (;;) {
+      const player = await position(page);
+      trail.add(player);
+      const { distance, error } = bearingTo(player, point);
+      if (reached(distance, closest, TOUCH_STEER.arrive)) break;
+      closest = Math.min(closest, distance);
+      if (Date.now() > deadline) {
+        await send('touchEnd', []);
+        throw new Error(`Stuck walking to ${point.x}, ${point.z}. Path: ${trail.text()}`);
+      }
+      const forward = distance > TOUCH_STEER.runBeyond ? pushed : eased;
+      const wanted = Math.abs(error) <= TOUCH_STEER.walkWithin ? forward : rest;
+      if (wanted !== thumb) {
+        thumb = wanted;
+        await send('touchMove', [thumb]);
+      }
+      if (Math.abs(error) > TOUCH_STEER.aligned) {
+        const drag = Math.max(-TOUCH_STEER.maxDrag, Math.min(TOUCH_STEER.maxDrag, -error * TOUCH_STEER.pixelsPerRadian));
+        const dragged = { ...look, x: look.x + drag };
+        await send('touchStart', [thumb, look]);
+        await send('touchMove', [thumb, { ...look, x: look.x + drag / 2 }]);
+        await send('touchMove', [thumb, dragged]);
+        // For touchEnd the protocol takes the points being lifted.
+        await send('touchEnd', [dragged]);
+        // Let the game take the turn in before measuring again.
+        await page.waitForFunction((yaw) => window.__catSim.game.player.yaw !== yaw, player.yaw);
+      }
+    }
+    if (point.y !== undefined) {
+      await page.waitForFunction(() => window.__catSim.game.player.onGround);
+      expect((await position(page)).y, `height at ${point.x}, ${point.z}. Path: ${trail.text()}`).toBeCloseTo(point.y, 1);
+    }
+  }
+  await send('touchEnd', []);
+}
+
+/** Starts recording how far each cat flap swings, so a test can prove the cat pushed through it. */
+export function watchFlaps(page) {
+  return page.evaluate(() => {
+    const peak = { home: 0, upper: 0 };
+    window.__flapPeak = peak;
+    const sample = () => {
+      for (const id of Object.keys(peak)) peak[id] = Math.max(peak[id], Math.abs(window.__catSim.flapAngleOf(id)));
+      requestAnimationFrame(sample);
+    };
+    sample();
+  });
+}
+
+export const flapPeaks = (page) => page.evaluate(() => window.__flapPeak);
+
+/** Zone, score and progress, read through the debug hook. */
+export function progress(page) {
+  return page.evaluate(() => {
+    const { game } = window.__catSim;
+    return { zone: game.zone, score: game.score.total, visited: { ...game.visited }, stats: { ...game.stats } };
+  });
 }
 
 export async function waitForChoice(page) {

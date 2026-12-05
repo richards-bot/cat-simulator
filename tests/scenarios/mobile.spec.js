@@ -1,19 +1,21 @@
 import { expect, test } from '@playwright/test';
 
-import { LOW_QUALITY, countCanvasColours, openGame, play, snapshot, teleport, waitForChoice } from './helpers.js';
+import {
+  LOW_QUALITY,
+  countCanvasColours,
+  flapPeaks,
+  openGame,
+  play,
+  progress,
+  snapshot,
+  teleport,
+  touchSession,
+  waitForChoice,
+  walkRouteByTouch,
+  watchFlaps,
+} from './helpers.js';
 
 const MIN_TOUCH_TARGET = 44;
-
-/** Raw multi-touch through the DevTools protocol; Playwright's touchscreen only taps. */
-async function touchSession(page) {
-  const client = await page.context().newCDPSession(page);
-  const send = (type, points) =>
-    client.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: points.map(({ id, x, y }) => ({ id, x, y, radiusX: 8, radiusY: 8, force: 1 })),
-    });
-  return send;
-}
 
 async function expectInsideViewport(page, selector) {
   const box = await page.locator(selector).boundingBox();
@@ -35,14 +37,15 @@ test.describe('mobile: touch controls', () => {
 
     await play(page, { touch: true });
     await expect(page.locator('#touch-controls')).toBeVisible();
-    for (const selector of ['#btn-jump', '#btn-action', '#btn-pause', '#btn-mute', '#joystick-base']) {
+    for (const selector of ['#btn-jump', '#btn-action', '#btn-nap', '#btn-pause', '#btn-mute', '#joystick-base']) {
       const box = await expectInsideViewport(page, selector);
       expect(box.width, selector).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
       expect(box.height, selector).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
     }
     await expect(page.locator('#btn-jump')).toHaveAccessibleName('Jump');
     await expect(page.locator('#btn-action')).toHaveAccessibleName('Pounce');
-    for (const selector of ['.score-panel', '#timer-panel', '#scent']) await expectInsideViewport(page, selector);
+    await expect(page.locator('#btn-nap')).toHaveAccessibleName('Nap');
+    for (const selector of ['.score-panel', '#timer-panel', '#scent', '#quest', '.hud-chips']) await expectInsideViewport(page, selector);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await countCanvasColours(page)).toBeGreaterThan(40);
     expect(errors).toEqual([]);
@@ -52,7 +55,9 @@ test.describe('mobile: touch controls', () => {
     await openGame(page);
     await play(page, { touch: true });
     const boxes = await Promise.all(
-      ['.score-panel', '#timer-panel', '.hud-buttons', '.hud-chips', '#scent'].map((s) => page.locator(s).boundingBox()),
+      ['.score-panel', '#timer-panel', '.hud-buttons', '.hud-chips', '#scent', '#quest', '#btn-nap', '#btn-jump', '#btn-action', '#joystick-base'].map(
+        (s) => page.locator(s).boundingBox(),
+      ),
     );
     for (let i = 0; i < boxes.length; i += 1) {
       for (let j = i + 1; j < boxes.length; j += 1) {
@@ -164,6 +169,79 @@ test.describe('mobile: touch controls', () => {
   });
 });
 
+test.describe('mobile: the wider world by touch', () => {
+  test('walks out of the cat flap, up the outside stairs, into the upstairs flat and back out, by thumbs alone', async ({ page }) => {
+    test.setTimeout(240_000);
+    const errors = await openGame(page);
+    await play(page, { touch: true });
+    await watchFlaps(page);
+
+    await walkRouteByTouch(page, [
+      { x: -5.6, z: 0, y: 0 },
+      { x: -6.3, z: 0, y: 0 },
+      { x: -8.0, z: 0, y: 0 },
+    ]);
+    expect((await progress(page)).zone).toBe('yard');
+    await expect(page.locator('.toast').last()).toContainText('back yard');
+
+    await walkRouteByTouch(page, [
+      { x: -9.9, z: 4.7, y: 0 },
+      { x: -10.9, z: 4.7, y: 0 },
+      { x: -10.9, z: -1.6, y: 3 },
+      { x: -12.6, z: -1.6, y: 3 },
+    ]);
+    const upstairs = await progress(page);
+    expect(upstairs.zone).toBe('upper');
+    expect(upstairs.visited).toEqual({ home: true, yard: true, upper: true });
+    expect(upstairs.score).toBeGreaterThanOrEqual(30);
+    await expect(page.locator('.toast').last()).toContainText('upstairs flat');
+
+    // And out again: the flap works in both directions.
+    await walkRouteByTouch(page, [{ x: -10.9, z: -1.6, y: 3 }]);
+    expect((await progress(page)).zone).toBe('yard');
+    const peaks = await flapPeaks(page);
+    expect(peaks.home).toBeGreaterThan(0.3);
+    expect(peaks.upper).toBeGreaterThan(0.3);
+    expect(errors).toEqual([]);
+  });
+
+  test('the nap button glows at a nap spot, scores once and will not pay twice', async ({ page }) => {
+    await openGame(page);
+    await play(page, { touch: true });
+    const nap = page.locator('#btn-nap');
+    await expect(nap).not.toHaveClass(/is-ready/);
+
+    await teleport(page, -0.9, 0.3, 4.4, 0);
+    await expect(nap).toHaveClass(/is-ready/);
+    await expect(page.locator('#prompt')).toHaveText('Tap 💤 to nap in the cardboard box');
+    await expect(page.locator('.popup').first()).toContainText('Found: cardboard box');
+    await nap.tap();
+    await expect(page.locator('#hud')).toHaveClass(/is-napping/);
+    await expect(page.locator('#prompt')).toContainText('Napping');
+    await expect(page.locator('#nap-count')).toHaveText('1/13', { timeout: 20_000 });
+    await expect(page.locator('#hud')).not.toHaveClass(/is-napping/);
+    const scored = (await progress(page)).score;
+    expect(scored).toBe(25);
+
+    await expect(nap).not.toHaveClass(/is-ready/);
+    await nap.tap();
+    await expect(page.locator('.toast').last()).toContainText('already napped', { timeout: 20_000 });
+    expect((await progress(page)).score).toBe(scored);
+    await expect(page.locator('#nap-count')).toHaveText('1/13');
+  });
+
+  test('the action button bats mugs, and the mug puzzle explains itself by touch', async ({ page }) => {
+    await openGame(page);
+    await play(page, { touch: true });
+    // Stand on the galley worktop beside the first mug.
+    await teleport(page, -13.72, 3.9, 0.45, Math.PI / 2);
+    await expect(page.locator('#btn-action')).toHaveAccessibleName('Bat');
+    await expect(page.locator('#prompt')).toContainText('Tap 🐾 to bat the');
+    await expect(page.locator('#quest')).toContainText('Mugs');
+    await expectInsideViewport(page, '#quest');
+  });
+});
+
 test.describe('mobile: landscape', () => {
   test.use({ viewport: { width: 915, height: 412 } });
 
@@ -172,7 +250,7 @@ test.describe('mobile: landscape', () => {
     await expectInsideViewport(page, '#btn-play');
     await expectInsideViewport(page, '#start-title');
     await play(page, { touch: true });
-    for (const selector of ['#btn-jump', '#btn-action', '#joystick-base', '.score-panel', '#timer-panel', '#btn-pause']) {
+    for (const selector of ['#btn-jump', '#btn-action', '#btn-nap', '#joystick-base', '.score-panel', '#timer-panel', '#btn-pause', '#quest', '.hud-chips']) {
       await expectInsideViewport(page, selector);
     }
     await page.evaluate(() => {
@@ -186,6 +264,8 @@ test.describe('mobile: landscape', () => {
     // Fight messages are the widest thing the HUD shows; nothing may be pushed off-screen.
     await page.locator('#btn-fight').tap();
     await expect(page.locator('.toast').first()).toBeVisible();
+    // The fight HUD appears on the frame after the choice; measuring before then found nothing.
+    await expect(page.locator('#fight-hud')).toBeVisible();
     for (const selector of ['#fight-hud', '#btn-pause', '#btn-mute', '.score-panel', '.toast >> nth=0']) {
       await expectInsideViewport(page, selector);
     }

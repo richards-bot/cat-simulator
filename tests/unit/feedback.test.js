@@ -320,12 +320,12 @@ describe('quest line and pause notebook', () => {
     // With the dot caught the line moves on to mischief, and only falls silent when that is done too.
     dot.solved = true;
     const next = questHint(game);
-    expect(next.text).toMatch(/^🐾 Knock off the TV remote · \d+ m$/);
+    expect(next.text).toMatch(/^🏺 Knock off the TV remote · \d+ m$/);
     expect(next.target).toBe(game.mischief.items[0]);
     place(game, -15, 3, -1.6);
-    expect(questHint(game).text).toMatch(/^🐾 Knock off the snow globe · \d m$/);
+    expect(questHint(game).text).toMatch(/^🏺 Knock off the snow globe · \d m$/);
     place(game, -15, 0, -1.6);
-    expect(questHint(game).text).toMatch(/^🐾 Knock off the snow globe · \d m ⬆ upstairs$/);
+    expect(questHint(game).text).toMatch(/^🏺 Knock off the snow globe · \d m ⬆ upstairs$/);
     place(game, 0, 0, 0);
     game.mischief.items.find((item) => item.id === 'remote').down = true;
     expect(questHint(game).text).not.toContain('TV remote');

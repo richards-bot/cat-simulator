@@ -152,3 +152,39 @@
 @media (prefers-reduced-motion: reduce) {
   .touch-nap.is-ready { animation: none; box-shadow: var(--shadow), 0 0 0 6px rgb(201 182 255 / 60%); }
 }
+
+/* Left-handed layout (comfort setting): stick under the right thumb, buttons under the left. */
+.is-left-handed .joystick-zone {
+  left: auto;
+  right: 0;
+}
+
+.is-left-handed .joystick-base {
+  left: auto;
+  right: calc(26px + var(--safe-right));
+}
+
+.is-left-handed .touch-action {
+  right: auto;
+  left: calc(22px + var(--safe-left));
+}
+
+.is-left-handed .touch-jump {
+  right: auto;
+  left: calc(126px + var(--safe-left));
+}
+
+.is-left-handed .touch-nap {
+  right: auto;
+  left: calc(214px + var(--safe-left));
+}
+
+@media (max-height: 460px) {
+  .is-left-handed .touch-jump { left: calc(114px + var(--safe-left)); }
+  .is-left-handed .touch-nap { left: calc(194px + var(--safe-left)); }
+}
+
+@media (orientation: portrait) {
+  .is-left-handed .touch-jump { left: calc(31px + var(--safe-left)); }
+  .is-left-handed .touch-nap { left: calc(126px + var(--safe-left)); }
+}

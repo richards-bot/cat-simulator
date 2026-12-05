@@ -6,6 +6,7 @@ import { createActors } from './actors.js';
 import { createEffects } from './effects.js';
 import { buildFlat } from './flat-builder.js';
 import { createFrameProbe } from './frame-probe.js';
+import { createMischiefProps } from './mischief-props.js';
 import { createProps } from './props.js';
 import { createSky } from './sky.js';
 
@@ -21,6 +22,8 @@ const SHADOW_SNAP = 0.5;
 // West of this line in the yard the upstairs flat is the nearer interior; east of it, home.
 const YARD_MIDLINE = -9.4;
 const ZED_INTERVAL = 0.55;
+// The view widens a little while the zoomies last, so the extra speed can be felt.
+const ZOOM_FOV = 7;
 const CRUMBS = ['#d9a05b', '#f6c945', '#b5533c', '#fffaf0'];
 const STARS = ['#ffd166', '#fffaf0', '#ff9f1c'];
 const HEARTS = ['#ff5d8f', '#ff8fab', '#ffd166'];
@@ -77,9 +80,10 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
   const actors = createActors(scene);
   const props = createProps(scene);
   const effects = createEffects(scene);
+  const mischief = createMischiefProps(scene, effects);
   let zedTimer = 0;
 
-  const rig = { y: 0, bob: 0, bobAmount: 0, shake: 0, dip: 0, dipVelocity: 0, fovKick: 0, baseFov: BASE_FOV };
+  const rig = { y: 0, bob: 0, bobAmount: 0, shake: 0, dip: 0, dipVelocity: 0, fovKick: 0, zooming: false, baseFov: BASE_FOV };
   const quality = {
     step: startAtLowest ? QUALITY_STEPS.length - 1 : lowQuality ? 1 : 0,
     frames: 0,
@@ -168,6 +172,7 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
   function reset(game) {
     actors.reset(game);
     props.reset(game);
+    mischief.reset(game);
     effects.clear();
     zedTimer = 0;
     Object.assign(rig, { y: game.player.y, bob: 0, bobAmount: 0, shake: 0, dip: 0, dipVelocity: 0, fovKick: 0 });
@@ -185,7 +190,7 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     rig.dipVelocity += (-180 * rig.dip - 16 * rig.dipVelocity) * springStep;
     rig.dip += rig.dipVelocity * springStep;
     rig.shake = Math.max(0, rig.shake - dt * 2.4);
-    rig.fovKick += ((player.pounceTimer > 0 ? 9 : 0) - rig.fovKick) * Math.min(1, 9 * dt);
+    rig.fovKick += ((player.pounceTimer > 0 ? 9 : rig.zooming ? ZOOM_FOV : 0) - rig.fovKick) * Math.min(1, 9 * dt);
   }
 
   function placeCamera(player) {
@@ -215,12 +220,14 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
   function render(game, dt, animate = true) {
     const step = animate ? dt : 0;
     time += step;
+    rig.zooming = game.zoomies > 0;
     updateRig(game.player, step);
     placeCamera(game.player);
     showZones(game.player.x);
     updateLighting(game.player, game.elapsed / game.duration, step);
     actors.sync(game, time, step);
     props.sync(game, time, step);
+    mischief.sync(game, time, step);
     dream(game, step);
     effects.update(step);
     renderer.render(scene, camera);
@@ -250,6 +257,7 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     updateLighting(camera.position, 0.2, dt);
     actors.sync(game, time, dt);
     props.sync(game, time, dt);
+    mischief.sync(game, time, dt);
     effects.update(dt);
     renderer.render(scene, camera);
     monitorFrameRate();
@@ -320,6 +328,17 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
       rig.shake = Math.max(rig.shake, 0.35);
     },
     mugWrong: () => props.wobbleMugs(),
+    itemKnocked: () => {
+      rig.shake = Math.max(rig.shake, 0.3);
+    },
+    scratch: ({ post }) => {
+      mischief.rake(post);
+      rig.shake = Math.max(rig.shake, 0.22);
+    },
+    zoomies: (_, game) => {
+      const { x, y, z } = game.player;
+      effects.burst(x, y + 0.2, z, { glyph: 'spark', colors: STARS, count: 14, speed: 1.6, lift: 1.4, size: 0.07, life: 0.8 });
+    },
     melodyNote: ({ pad }, game) => {
       props.flashPad(pad.index);
       effects.burst(pad.x, game.puzzles.melody.y + 0.1, pad.z, { glyph: 'note', colors: [pad.hex], count: 2, speed: 0.2, lift: 0.9, gravity: -0.2, life: 0.9, size: 0.09 });

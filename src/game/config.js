@@ -160,7 +160,7 @@ export const GARY = Object.freeze({
 export const MISCHIEF = Object.freeze({ reach: 0.7, heightTolerance: 0.25, points: 10, allKnockedBonus: 40 });
 
 // Scratching posts (official and otherwise). A few good rakes set off the zoomies.
-export const SCRATCH = Object.freeze({ reach: 0.85, heightTolerance: 0.3, strokes: 3, points: 15, cooldown: 20 });
+export const SCRATCH = Object.freeze({ reach: 1, heightTolerance: 0.3, strokes: 3, points: 15, cooldown: 20 });
 
 export const ZOOMIES = Object.freeze({ duration: 10, speedScale: 1.4 });
 

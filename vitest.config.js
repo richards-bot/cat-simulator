@@ -8,7 +8,7 @@ export default defineConfig({
       provider: 'v8',
       // Rendering, input and DOM code needs a real browser; it is exercised by
       // the Playwright scenarios in tests/scenarios instead.
-      include: ['src/game/**/*.js', 'src/ui/feedback.js'],
+      include: ['src/game/**/*.js', 'src/ui/feedback.js', 'src/ui/coach.js', 'src/ui/settings.js'],
       reporter: ['text-summary', 'html'],
       thresholds: { lines: 90, functions: 90, statements: 90, branches: 80 },
     },

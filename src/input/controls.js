@@ -1,5 +1,6 @@
 import { attachKeyboardMouse } from './keyboard-mouse.js';
 import { attachTouch } from './touch.js';
+import { DEFAULT_SETTINGS, scaleLook } from '../ui/settings.js';
 
 const MAX_PITCH = 1.45;
 
@@ -10,10 +11,12 @@ const MAX_PITCH = 1.45;
  */
 export function createControls(elements, handlers) {
   const state = { yaw: 0, pitch: 0, jump: false, action: false, nap: false, active: false };
+  let comfort = DEFAULT_SETTINGS;
   const look = {
     turn(dYaw, dPitch) {
-      state.yaw += dYaw;
-      state.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, state.pitch + dPitch));
+      const [yaw, pitch] = scaleLook(comfort, dYaw, dPitch);
+      state.yaw += yaw;
+      state.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, state.pitch + pitch));
     },
   };
   const signals = {
@@ -57,6 +60,10 @@ export function createControls(elements, handlers) {
     setView(yaw, pitch) {
       state.yaw = yaw;
       state.pitch = pitch;
+    },
+    /** Look speed and inversion from the comfort settings. */
+    setComfort(settings) {
+      comfort = settings;
     },
     setActive(active) {
       state.active = active;

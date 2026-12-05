@@ -2,9 +2,11 @@ import { createSfx } from './audio/sfx.js';
 import { chooseRival, createGame, updateGame } from './game/game-state.js';
 import { createControls } from './input/controls.js';
 import { createView } from './render/view.js';
+import { createCoach } from './ui/coach.js';
 import { describeEvent } from './ui/feedback.js';
 import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
+import { createSettingsPanel } from './ui/settings-panel.js';
 import { createStorage } from './ui/storage.js';
 
 // Slow devices get up to two simulation steps per frame so game time keeps pace with the clock.
@@ -39,6 +41,7 @@ function boot() {
   const sfx = createSfx({ muted: storage.get('muted', false) });
   const hud = createHud();
   let game = createGame(options);
+  let coach = createCoach({ enabled: false });
   let appState = 'menu';
   let touchMode = false;
   let lastFrame = performance.now();
@@ -61,6 +64,22 @@ function boot() {
     onRestart: () => startGame(),
     onChoice: (choice) => resolveChoice(choice),
   });
+
+  const settings = createSettingsPanel(storage, (comfort) => {
+    controls.setComfort(comfort);
+    document.body.classList.toggle('is-left-handed', comfort.leftHanded);
+    // Ticking the tips box again starts the lessons over; unticking it silences them at once.
+    if (comfort.tips === coach.finished) coach = createCoach({ enabled: comfort.tips });
+    hud.coach(appState === 'menu' ? '' : coach.tip(touchMode));
+  });
+
+  /** Shows the current coaching tip. Once every lesson is learnt the tips setting switches itself off. */
+  function coachPlayer(events, dt) {
+    if (coach.finished) return;
+    coach.observe(game.player, events, dt);
+    hud.coach(coach.tip(touchMode));
+    if (coach.finished) settings.set({ tips: false });
+  }
 
   function setTouchMode(enabled) {
     touchMode = enabled;
@@ -86,8 +105,10 @@ function boot() {
   function startGame() {
     sfx.unlock();
     game = createGame(options);
+    coach = createCoach({ enabled: settings.get().tips });
     view.reset(game);
     hud.reset();
+    hud.coach(coach.tip(touchMode));
     controls.setView(game.player.yaw, game.player.pitch);
     setState('playing');
     sfx.play('meow');
@@ -144,7 +165,9 @@ function boot() {
     } else if (appState === 'playing') {
       const input = controls.read(dt);
       const firstStep = Math.min(dt, MAX_STEP);
-      react(updateGame(game, input, firstStep));
+      const events = updateGame(game, input, firstStep);
+      react(events);
+      coachPlayer(events, firstStep);
       // One-shot buttons were consumed by the first step; state may also have changed (pause, choice).
       if (dt > MAX_STEP && appState === 'playing') {
         react(updateGame(game, { ...input, jump: false, action: false, nap: false }, dt - MAX_STEP));

@@ -13,6 +13,8 @@ const ACTION_BUTTON = {
   pickup: { label: 'Pick up', icon: '🎁' },
   give: { label: 'Give', icon: '🎁' },
   nudge: { label: 'Nudge', icon: '🐾' },
+  knock: { label: 'Knock off', icon: '🐾' },
+  scratch: { label: 'Scratch', icon: '🐾' },
   pounce: { label: 'Pounce', icon: '🐾' },
 };
 
@@ -47,6 +49,9 @@ export function createHud() {
     mice: byId('mouse-count'),
     puzzles: byId('puzzle-count'),
     naps: byId('nap-count'),
+    knocks: byId('knock-count'),
+    zoomies: byId('zoomies'),
+    coach: byId('coach'),
     quest: byId('quest'),
     questArrow: byId('quest-arrow'),
     questLabel: byId('quest-label'),
@@ -105,6 +110,18 @@ export function createHud() {
     }),
     naps: cached((text) => {
       el.naps.textContent = text;
+    }),
+    knocks: cached((text) => {
+      el.knocks.textContent = text;
+    }),
+    zoomies: cached((text) => {
+      el.zoomies.hidden = !text;
+      el.zoomies.textContent = text;
+    }),
+    zooming: cached((zooming) => el.hud.classList.toggle('is-zooming', zooming)),
+    coach: cached((text) => {
+      el.coach.hidden = !text;
+      el.coach.textContent = text;
     }),
     questLabel: cached((text) => {
       el.quest.hidden = !text;
@@ -173,6 +190,9 @@ export function createHud() {
     set.mice(String(game.stats.miceCaught));
     set.puzzles(`${game.stats.puzzlesSolved}/4`);
     set.naps(`${game.stats.napsTaken}/${game.naps.spots.length}`);
+    set.knocks(`${game.mischief.knocked}/${game.mischief.items.length}`);
+    set.zoomies(game.zoomies > 0 ? `💨 Zoomies ${Math.ceil(game.zoomies)}s` : '');
+    set.zooming(game.zoomies > 0);
     set.combo(score.combo >= 1 ? `🔥 Next ×${comboMultiplier(score.combo + 1)}` : '');
     set.boost(game.boost > 0 ? `👑 Double points ${Math.ceil(game.boost)}s` : '');
     set.friend(game.rival.state === 'friend');
@@ -266,11 +286,16 @@ export function createHud() {
     setTouchMode(enabled) {
       touchMode = enabled;
     },
+    /** The first-play tip line; '' hides it. */
+    coach(text) {
+      set.coach(text);
+    },
     reset() {
       el.popups.replaceChildren();
       el.toasts.replaceChildren();
       el.paws.classList.remove('is-swiping', 'is-munching');
       set.napping(false);
+      set.zooming(false);
     },
   };
 }

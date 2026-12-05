@@ -30,6 +30,8 @@
             <span class="chip" title="Mice caught">🐭 <span id="mouse-count">0</span></span>
             <span class="chip" title="Puzzles solved">🧩 <span id="puzzle-count">0/4</span></span>
             <span class="chip" title="Nap spots slept in">💤 <span id="nap-count">0/13</span></span>
+            <span class="chip" title="Things knocked off ledges">🏺 <span id="knock-count">0/9</span></span>
+            <span class="chip chip-zoom" id="zoomies" hidden></span>
             <span class="chip chip-combo" id="combo" hidden></span>
             <span class="chip chip-boost" id="boost" hidden></span>
             <span class="chip chip-friend" id="friend" hidden>💛 Biscuit is helping</span>
@@ -60,6 +62,8 @@
             </div>
           </div>
 
+          <div class="coach" id="coach" role="status" aria-live="polite" hidden></div>
+
           <div class="fight-hud panel" id="fight-hud" hidden>
             <span class="fight-name">😾 Biscuit</span>
             <span class="fight-hearts" id="fight-hearts" aria-label="Biscuit health">♥♥♥</span>
@@ -78,6 +82,7 @@
       </div>
       <div class="hit-flash" id="hit-flash" aria-hidden="true"></div>
       <div class="vignette" aria-hidden="true"></div>
+      <div class="zoom-lines" aria-hidden="true"></div>
       <div class="eyelids" aria-hidden="true"><i></i><i></i></div>
     </div>
 
@@ -109,6 +114,7 @@
           <li><span aria-hidden="true">🚪</span> The cat flap is yours too: outside, stairs lead up to the neighbours’ flat.</li>
           <li><span aria-hidden="true">🧩</span> Four puzzles to crack. Start by pouncing on the red dot.</li>
           <li><span aria-hidden="true">💤</span> Find odd places to nap. Each one scores once — no dozing twice.</li>
+          <li><span aria-hidden="true">🏺</span> Be a cat: bat things off ledges, and scratch a post for the zoomies.</li>
         </ul>
         <div class="controls-grid">
           <div class="controls-box" id="help-desktop">
@@ -117,7 +123,7 @@
               <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd></div>
               <div><dt>Mouse / <kbd>←</kbd><kbd>→</kbd></dt><dd>Look</dd></div>
               <div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div>
-              <div><dt><kbd>E</kbd> / click</dt><dd>Eat, bat, carry or pounce</dd></div>
+              <div><dt><kbd>E</kbd> / click</dt><dd>Eat, bat, scratch, carry or pounce</dd></div>
               <div><dt><kbd>Q</kbd></dt><dd>Nap</dd></div>
               <div><dt><kbd>Shift</kbd></dt><dd>Run</dd></div>
               <div><dt><kbd>P</kbd> / <kbd>Esc</kbd></dt><dd>Pause</dd></div>
@@ -130,13 +136,14 @@
               <div><dt>Left thumb</dt><dd>Joystick — push all the way to run</dd></div>
               <div><dt>Right thumb</dt><dd>Drag anywhere to look</dd></div>
               <div><dt>⤴ button</dt><dd>Jump</dd></div>
-              <div><dt>🐾 button</dt><dd>Eat, bat, carry or pounce</dd></div>
+              <div><dt>🐾 button</dt><dd>Eat, bat, scratch, carry or pounce</dd></div>
               <div><dt>💤 button</dt><dd>Nap</dd></div>
             </dl>
           </div>
         </div>
         <button id="btn-play" class="big-button" type="button">Play</button>
         <p class="best" id="start-best" hidden></p>
+        <div class="js-settings"></div>
       </div>
     </section>
 
@@ -148,6 +155,7 @@
         <ul class="progress-list" id="pause-hints"></ul>
         <button id="btn-resume" class="big-button" type="button">Resume</button>
         <button id="btn-restart" class="ghost-button" type="button">Restart</button>
+        <div class="js-settings"></div>
       </div>
     </section>
 
@@ -187,6 +195,7 @@
           <li><span aria-hidden="true">🔥</span><b id="over-combo">0</b><small>best combo</small></li>
           <li><span aria-hidden="true">🧩</span><b id="over-puzzles">0/4</b><small>puzzles solved</small></li>
           <li><span aria-hidden="true">💤</span><b id="over-naps">0/13</b><small>nap spots</small></li>
+          <li><span aria-hidden="true">🏺</span><b id="over-knocked">0/9</b><small>knocked off</small></li>
         </ul>
         <p id="over-rival" class="rival-line"></p>
         <p id="over-gary" class="rival-line"></p>

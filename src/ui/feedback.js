@@ -336,7 +336,7 @@ function mischiefHint(game) {
   }
   if (!best) return null;
   const { item, distance } = best;
-  return { text: `🐾 Knock off the ${item.name} · ${Math.max(1, Math.round(distance))} m${storeyHint(item.y - player.y)}`, target: item };
+  return { text: `🏺 Knock off the ${item.name} · ${Math.max(1, Math.round(distance))} m${storeyHint(item.y - player.y)}`, target: item };
 }
 
 /**
@@ -390,7 +390,7 @@ export function describeProgress(game) {
   }
   const standing = game.mischief.items.filter((item) => !item.down);
   if (standing.length) {
-    lines.push(`🐾 Too near an edge (${game.mischief.knocked}/${game.mischief.items.length} knocked off): ${standing.map((item) => `${item.emoji} ${item.name} (${item.hint})`).join(', ')}. Jump up beside one and bat it.`);
+    lines.push(`🏺 Too near an edge (${game.mischief.knocked}/${game.mischief.items.length} knocked off): ${standing.map((item) => `${item.emoji} ${item.name} (${item.hint})`).join(', ')}. Jump up beside one and bat it.`);
   }
   const unscratched = game.mischief.posts.filter((post) => !post.paid);
   if (unscratched.length) {

@@ -355,3 +355,57 @@
 .stat-grid {
   grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
 }
+
+/* Comfort settings: a fold-away panel on the start and pause screens. */
+.settings {
+  margin-top: 12px;
+  padding: 6px 12px;
+  text-align: left;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+}
+
+.settings summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.settings summary:focus-visible {
+  outline: 3px solid var(--pink);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.98rem;
+  cursor: pointer;
+}
+
+.setting input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  accent-color: var(--teal);
+}
+
+.setting-range input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--teal);
+}
+
+.setting-range output {
+  min-width: 3.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}

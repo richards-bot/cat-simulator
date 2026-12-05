@@ -1,12 +1,18 @@
 // Tunable gameplay constants. Distances are metres, times are seconds.
 
+// The home flat. The yard and the upstairs flat lie to the west of it (see layout/).
 export const WORLD = Object.freeze({
   minX: -7,
   maxX: 7,
   minZ: -5,
   maxZ: 5,
   ceiling: 2.6,
+  // Nothing may ever rise above this, indoors or out.
+  skyLimit: 12,
 });
+
+// The upstairs flat sits one storey up; its rooms are described in layout/upper-*.js.
+export const UPPER = Object.freeze({ y: 3, ceiling: 2.6 });
 
 export const PLAYER = Object.freeze({
   halfWidth: 0.14,
@@ -19,6 +25,8 @@ export const PLAYER = Object.freeze({
   groundAccel: 14,
   airAccel: 6,
   stepHeight: 0.13,
+  // Walking off a ledge this low keeps the paws on the ground, so stairs descend smoothly.
+  stepDown: 0.14,
   coyoteTime: 0.1,
   pounceSpeed: 6.5,
   pounceHop: 2.2,
@@ -34,6 +42,7 @@ export const PLAYER = Object.freeze({
 
 export const MOUSE = Object.freeze({
   count: 4,
+  upperCount: 2,
   points: 25,
   aerialBonus: 10,
   aerialMinHeight: 0.35,
@@ -45,6 +54,8 @@ export const MOUSE = Object.freeze({
   calmRadius: 3.6,
   // A cat perched above this height is out of a mouse's sight: ambush from furniture.
   sightHeight: 0.7,
+  // ...and so is a cat a storey below (on the stairs under the upstairs floor).
+  sightDepth: 1.5,
   catchRadius: 0.6,
   catchMaxHeight: 0.6,
   respawnMin: 6,
@@ -52,7 +63,7 @@ export const MOUSE = Object.freeze({
 });
 
 export const SCORE = Object.freeze({
-  target: 300,
+  target: 600,
   comboWindow: 6,
   comboStep: 0.25,
   comboMaxMultiplier: 2,
@@ -60,8 +71,8 @@ export const SCORE = Object.freeze({
 });
 
 export const ROUND = Object.freeze({
-  duration: 210,
-  rivalDelay: 40,
+  duration: 480,
+  rivalDelay: 45,
   warningTime: 10,
 });
 
@@ -99,20 +110,58 @@ export const RIVAL = Object.freeze({
   knockback: 4,
 });
 
-// The cat flap sits in the front door on the west wall of the living room.
+// The cat flap sits in the back door on the west wall of the living room and opens onto the yard.
 export const FLAP = Object.freeze({
-  x: -7,
+  x: -7.15,
   z: 0,
   y0: 0.04,
-  y1: 0.4,
-  width: 0.36,
+  y1: 0.46,
+  width: 0.5,
   outsideX: -7.9,
   insideX: -6.1,
 });
 
+export const NAP = Object.freeze({
+  duration: 2.5,
+  findPoints: 5,
+  allNappedBonus: 100,
+  // How far outside a spot's radius (and above/below it) the cat may be and still count as "there".
+  reachMargin: 0.12,
+  heightTolerance: 0.15,
+  cancelStick: 0.25,
+});
+
+export const EXPLORE = Object.freeze({ zonePoints: 15 });
+
+export const PUZZLE = Object.freeze({
+  allSolvedBonus: 100,
+  dot: Object.freeze({ stepPoints: 10, donePoints: 40, radius: 0.6, heightTolerance: 0.5 }),
+  mugs: Object.freeze({ knockPoints: 10, donePoints: 60, reach: 0.75, heightTolerance: 0.45, noteRadius: 1.3 }),
+  melody: Object.freeze({
+    length: 4,
+    donePoints: 100,
+    noteGap: 0.65,
+    leadIn: 0.9,
+    retryDelay: 1.4,
+    nearRadius: 2.4,
+    idleReplay: 9,
+  }),
+  yarn: Object.freeze({
+    donePoints: 90,
+    radius: 0.09,
+    friction: 1.3,
+    restitution: 0.55,
+    maxSpeed: 6,
+    nudge: 0.5,
+    carry: 1.2,
+    stuckMargin: 0.3,
+    stuckTime: 3,
+  }),
+});
+
 export const RANKS = Object.freeze([
-  { min: 500, title: 'Legendary Mouser', emoji: '👑' },
-  { min: 300, title: 'Top Cat', emoji: '😼' },
-  { min: 150, title: 'House Cat', emoji: '🐱' },
+  { min: 1000, title: 'Legendary Mouser', emoji: '👑' },
+  { min: 600, title: 'Top Cat', emoji: '😼' },
+  { min: 300, title: 'House Cat', emoji: '🐱' },
   { min: 0, title: 'Sleepy Kitten', emoji: '😴' },
 ]);

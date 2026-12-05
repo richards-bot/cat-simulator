@@ -72,11 +72,26 @@ function moveVertical(p, delta, colliders) {
       p.vy = 0;
     }
   }
-  if (p.y + PLAYER.height > WORLD.ceiling) {
-    p.y = WORLD.ceiling - PLAYER.height;
+  if (p.y + PLAYER.height > WORLD.skyLimit) {
+    p.y = WORLD.skyLimit - PLAYER.height;
     p.vy = Math.min(p.vy, 0);
   }
   return grounded;
+}
+
+/**
+ * Keeps a walking cat glued to the ground over small drops (stair treads, rug edges)
+ * instead of launching it into a tiny fall on every step. Returns true when it snapped.
+ */
+function snapDown(p, colliders) {
+  let support = p.y <= PLAYER.stepDown ? 0 : -Infinity;
+  for (const c of colliders) {
+    if (c.y1 > p.y + EPSILON || c.y1 < p.y - PLAYER.stepDown || !overlapsXZ(p, c)) continue;
+    support = Math.max(support, c.y1);
+  }
+  if (support === -Infinity) return false;
+  p.y = support;
+  return true;
 }
 
 function applyIntent(p, intent, dt, events) {
@@ -114,7 +129,8 @@ export function stepPlayer(p, colliders, intent, dt) {
     moveHorizontal(p, 'x', (p.vx + p.dashX) * h, colliders);
     moveHorizontal(p, 'z', (p.vz + p.dashZ) * h, colliders);
     const fallSpeed = -p.vy;
-    const grounded = moveVertical(p, p.vy * h, colliders);
+    let grounded = moveVertical(p, p.vy * h, colliders);
+    if (!grounded && p.onGround && p.vy <= 0) grounded = snapDown(p, colliders);
     if (grounded) {
       if (!p.onGround) impact = Math.max(impact, fallSpeed);
       p.vy = 0;

@@ -330,3 +330,28 @@
 @media (pointer: coarse) {
   .desktop-only { display: none; }
 }
+
+/* Pause-screen notebook and the wider result grid. */
+.progress-heading {
+  margin: 0 0 6px;
+  font-weight: 800;
+}
+
+.progress-list {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font-size: 0.9rem;
+  max-height: 34vh;
+  overflow-y: auto;
+}
+
+.progress-list li {
+  padding: 3px 0;
+  border-top: 2px dotted rgb(43 45 66 / 25%);
+}
+
+.stat-grid {
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+}

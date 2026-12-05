@@ -1,9 +1,11 @@
 import { FLAP, RIVAL } from '../game/config.js';
+import { flaps } from '../game/layout/index.js';
 import { createCatModel, createFlapModel, createFoodModel, createMouseModel } from './models.js';
 
 const FLAP_OPEN_ANGLE = 1.15;
 const FLAP_STIFFNESS = 70;
 const FLAP_DAMPING = 4.5;
+const FLAP_REACH = 0.55;
 const LABEL_COLORS = { neutral: '#2b2d42', friend: '#d6457a', fight: '#c0392b' };
 
 function turnTowards(object, heading, dt, rate = 12) {
@@ -31,13 +33,13 @@ export function createActors(scene) {
   const foods = new Map();
   const mice = new Map();
   const cat = createCatModel();
-  const flap = createFlapModel();
-  const flapState = { angle: 0, velocity: 0 };
+  // One swinging panel per cat flap; index 0 is the home flap Biscuit uses.
+  const flapDoors = flaps.map((flap) => ({ flap, model: createFlapModel(flap), angle: 0, velocity: 0 }));
   let labelText = '';
   let sit = 0;
   let stride = 0;
   cat.group.visible = false;
-  scene.add(cat.group, flap);
+  scene.add(cat.group, ...flapDoors.map((door) => door.model));
 
   function reset(game) {
     for (const { group } of foods.values()) discard(scene, group);
@@ -51,8 +53,7 @@ export function createActors(scene) {
     }
     cat.group.visible = false;
     labelText = '';
-    flapState.angle = 0;
-    flapState.velocity = 0;
+    for (const door of flapDoors) Object.assign(door, { angle: 0, velocity: 0 });
   }
 
   function syncFoods(game, time) {
@@ -80,7 +81,7 @@ export function createActors(scene) {
         mice.set(mouse.id, model);
         scene.add(model.group);
       }
-      model.group.position.set(mouse.x, 0, mouse.z);
+      model.group.position.set(mouse.x, mouse.y, mouse.z);
       turnTowards(model.group, mouse.heading, dt, 16);
       const pace = mouse.moving ? (mouse.state === 'flee' ? 34 : 16) : 3;
       model.body.position.y = 0.045 + Math.abs(Math.sin(time * pace + mouse.id)) * (mouse.moving ? 0.008 : 0.002);
@@ -129,27 +130,40 @@ export function createActors(scene) {
     }
   }
 
-  function syncFlap(game, dt) {
-    const { rival } = game;
-    const passing = (rival.state === 'entering' || rival.state === 'exiting') && Math.abs(rival.x - FLAP.x) < 0.55;
-    const target = passing ? (rival.state === 'entering' ? FLAP_OPEN_ANGLE : -FLAP_OPEN_ANGLE) : 0;
-    const step = Math.min(dt, 1 / 30);
-    flapState.velocity += (FLAP_STIFFNESS * (target - flapState.angle) - FLAP_DAMPING * flapState.velocity) * step;
-    flapState.angle += flapState.velocity * step;
-    flap.rotation.z = flapState.angle;
+  /** How far something at `x` pushes a flap open: +1 from the west, -1 from the east, 0 when clear. */
+  function pushOn(door, x, y, z) {
+    const { flap } = door;
+    if (Math.abs(z - flap.z) > flap.width / 2 + 0.12 || y < flap.y0 - 0.2 || y > flap.y1) return 0;
+    const offset = x - flap.x;
+    return Math.abs(offset) < FLAP_REACH ? -Math.sign(offset || 1) : 0;
   }
 
-  /** Gives the flap a visible rattle, e.g. when the visitor announces itself. */
-  function rattleFlap(strength = 6) {
-    flapState.velocity += strength;
+  function syncFlaps(game, dt) {
+    const { rival, player } = game;
+    const rivalPassing = (rival.state === 'entering' || rival.state === 'exiting') && Math.abs(rival.x - FLAP.x) < FLAP_REACH;
+    const step = Math.min(dt, 1 / 30);
+    flapDoors.forEach((door, i) => {
+      let push = pushOn(door, player.x, player.y, player.z);
+      if (i === 0 && rivalPassing) push = rival.state === 'entering' ? 1 : -1;
+      const target = push * FLAP_OPEN_ANGLE;
+      door.velocity += (FLAP_STIFFNESS * (target - door.angle) - FLAP_DAMPING * door.velocity) * step;
+      door.angle += door.velocity * step;
+      door.model.rotation.z = door.angle;
+    });
+  }
+
+  /** Gives a flap a visible rattle, e.g. when the visitor announces itself. */
+  function rattleFlap(strength = 6, id = 'home') {
+    const door = flapDoors.find((candidate) => candidate.flap.id === id);
+    if (door) door.velocity += strength;
   }
 
   function sync(game, time, dt) {
     syncFoods(game, time);
     syncMice(game, time, dt);
     syncRival(game, time, dt);
-    syncFlap(game, dt);
+    syncFlaps(game, dt);
   }
 
-  return { reset, sync, rattleFlap, flapAngle: () => flapState.angle };
+  return { reset, sync, rattleFlap, flapAngle: (id = 'home') => flapDoors.find((door) => door.flap.id === id).angle };
 }

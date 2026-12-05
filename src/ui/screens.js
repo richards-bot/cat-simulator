@@ -1,5 +1,5 @@
 import { SCORE } from '../game/config.js';
-import { describeSummary } from './feedback.js';
+import { describeProgress, describeSummary } from './feedback.js';
 
 const CHOICE_ARM_DELAY_MS = 700;
 const byId = (id) => document.getElementById(id);
@@ -60,6 +60,18 @@ export function createScreens(handlers) {
       byId('help-desktop').classList.toggle('is-secondary', enabled);
       document.querySelector('.controls-grid').classList.toggle('is-single', enabled);
     },
+    /** Fills in the pause screen's notebook: what is solved, what is found, what is left. */
+    showProgress(game) {
+      const progress = describeProgress(game);
+      byId('pause-progress').textContent = progress.heading;
+      byId('pause-hints').replaceChildren(
+        ...progress.lines.map((line) => {
+          const item = document.createElement('li');
+          item.textContent = line;
+          return item;
+        }),
+      );
+    },
     setBest(best) {
       const line = byId('start-best');
       line.hidden = !best;
@@ -74,6 +86,8 @@ export function createScreens(handlers) {
       byId('over-food').textContent = `${summary.foodsEaten}/${summary.foodsTotal}`;
       byId('over-mice').textContent = summary.miceCaught;
       byId('over-combo').textContent = `×${summary.bestCombo}`;
+      byId('over-puzzles').textContent = `${summary.puzzlesSolved}/${summary.puzzlesTotal}`;
+      byId('over-naps').textContent = `${summary.napsTaken}/${summary.napsTotal}`;
       byId('over-rival').textContent = text.rival;
       byId('over-best').textContent = isNewBest ? `🏆 New best score: ${best}!` : `🏆 Best score: ${best}`;
     },

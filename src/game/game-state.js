@@ -1,35 +1,49 @@
-import { MOUSE, PLAYER, RIVAL, ROUND } from './config.js';
-import { buildColliders, foodSpots, mouseHoles } from './layout/index.js';
+import { EXPLORE, MOUSE, PLAYER, RIVAL, ROUND, UPPER } from './config.js';
+import { buildColliders, flaps, foodSpots, mouseHoles, napSpots, upperMouseHoles, zoneAt } from './layout/index.js';
 import { createMouse, updateMouse } from './mice.js';
+import { createNaps, interruptNap, updateNaps } from './naps.js';
 import { buildNavGrid } from './nav.js';
 import { createPlayer, stepPlayer } from './physics.js';
+import { PUZZLE_IDS, createPuzzles, puzzleAction, updatePuzzles } from './puzzles/index.js';
 import { befriend, canBeHit, createRival, damageRival, startFight, updateRival } from './rival.js';
 import { createRng } from './rng.js';
 import { award, awardFlat, checkGoal, createScore, penalize, rankFor, tickScore } from './scoring.js';
 
 const POUNCE_LANDING_GRACE = 0.12;
 
-// The flat never changes, so collision and navigation data are built once.
+const PUZZLE_SEED_SALT = 0x9e3779b9;
+const UPPER_SEED_SALT = 0x51ed270b;
+const FLAP_HALF_DEPTH = 0.6;
+// Floor area the upstairs mice may use: the whole flat, one storey up, minus the stairwell hole.
+const UPPER_NAV_BOUNDS = Object.freeze({ minX: -24.25, maxX: -11.5, minZ: -7.75, maxZ: 2.75, y: UPPER.y, needsFloor: true });
+
+// The world never changes, so collision and navigation data are built once.
 let cachedWorld = null;
 function getWorld() {
   if (!cachedWorld) {
     const colliders = buildColliders();
-    cachedWorld = { colliders, grid: buildNavGrid(colliders) };
+    cachedWorld = { colliders, grid: buildNavGrid(colliders), upperGrid: buildNavGrid(colliders, UPPER_NAV_BOUNDS) };
   }
   return cachedWorld;
 }
 
-function spawnMouse(g, hole = g.rng.pick(mouseHoles)) {
-  const mouse = createMouse(g.nextMouseId, hole, g.grid, g.rng);
+/** Mice live on one storey each; every storey has its own floor grid, holes and dice. */
+function spawnMouse(g, level, hole = level.rng.pick(level.holes)) {
+  const mouse = createMouse(g.nextMouseId, hole, level.grid, level.rng);
+  mouse.level = level.id;
   g.nextMouseId += 1;
   g.mice.push(mouse);
   return mouse;
 }
 
+const levelOf = (g, mouse) => g.levels.find((level) => level.id === mouse.level);
+
 /** options: { seed, duration, rivalDelay } — all optional. */
 export function createGame(options = {}) {
-  const { colliders, grid } = getWorld();
+  const { colliders, grid, upperGrid } = getWorld();
   const duration = options.duration ?? ROUND.duration;
+  const seed = options.seed ?? Date.now();
+  const rng = createRng(seed);
   const g = {
     mode: 'playing',
     elapsed: 0,
@@ -37,7 +51,12 @@ export function createGame(options = {}) {
     duration,
     colliders,
     grid,
-    rng: createRng(options.seed),
+    rng,
+    // The home flat shares the main dice, so adding a storey did not change how its mice behave.
+    levels: [
+      { id: 'home', grid, y: 0, holes: mouseHoles, rng, count: MOUSE.count },
+      { id: 'upper', grid: upperGrid, y: UPPER.y, holes: upperMouseHoles, rng: createRng(seed ^ UPPER_SEED_SALT), count: MOUSE.upperCount },
+    ],
     player: { ...createPlayer(), pounceTimer: 0, pounceCooldown: 0, pounceStartY: 0, eatTimer: 0, invuln: 0 },
     foods: foodSpots.map((spot) => ({ ...spot, eaten: false, stolen: false })),
     mice: [],
@@ -46,9 +65,25 @@ export function createGame(options = {}) {
     rival: createRival(options.rivalDelay ?? ROUND.rivalDelay),
     score: createScore(),
     boost: 0,
-    stats: { foodsEaten: 0, miceCaught: 0, friendCatches: 0, hitsTaken: 0, rivalOutcome: 'none' },
+    naps: createNaps(napSpots),
+    puzzles: createPuzzles(createRng(seed ^ PUZZLE_SEED_SALT), colliders),
+    zone: 'home',
+    visited: { home: true, yard: false, upper: false },
+    flapSides: flaps.map(() => 0),
+    stats: {
+      foodsEaten: 0,
+      miceCaught: 0,
+      friendCatches: 0,
+      hitsTaken: 0,
+      rivalOutcome: 'none',
+      spotsFound: 0,
+      napsTaken: 0,
+      puzzlesSolved: 0,
+    },
   };
-  for (let i = 0; i < MOUSE.count; i += 1) spawnMouse(g, mouseHoles[i % mouseHoles.length]);
+  for (const level of g.levels) {
+    for (let i = 0; i < level.count; i += 1) spawnMouse(g, level, level.holes[i % level.holes.length]);
+  }
   return g;
 }
 
@@ -93,26 +128,29 @@ function handleAction(g, events) {
   const p = g.player;
   const food = p.eatTimer <= 0 ? findEdibleFood(g) : null;
   if (food) eat(g, food, events);
+  else if (puzzleAction(g, events)) p.pounceCooldown = Math.max(p.pounceCooldown, PLAYER.pounceCooldown / 2);
   else if (p.pounceCooldown <= 0) pounce(g, events);
 }
 
 function removeMouse(g, mouse) {
+  const level = levelOf(g, mouse);
   g.mice = g.mice.filter((other) => other !== mouse);
-  g.respawns = [...g.respawns, g.rng.range(MOUSE.respawnMin, MOUSE.respawnMax)];
+  g.respawns = [...g.respawns, { time: level.rng.range(MOUSE.respawnMin, MOUSE.respawnMax), level }];
 }
 
 function resolvePounce(g, events) {
   const p = g.player;
   if (p.pounceTimer <= 0) return;
-  if (p.y < MOUSE.catchMaxHeight) {
-    const caught = g.mice.filter((m) => Math.hypot(m.x - p.x, m.z - p.z) < MOUSE.catchRadius);
-    for (const mouse of caught) {
-      const aerial = p.pounceStartY >= MOUSE.aerialMinHeight;
-      const base = MOUSE.points + (aerial ? MOUSE.aerialBonus : 0);
-      removeMouse(g, mouse);
-      g.stats.miceCaught += 1;
-      events.push({ type: 'catch', mouse, aerial, award: award(g.score, base, { boost: g.boost > 0 }) });
-    }
+  const caught = g.mice.filter((m) => {
+    const rise = p.y - m.y;
+    return rise < MOUSE.catchMaxHeight && rise > -MOUSE.catchMaxHeight && Math.hypot(m.x - p.x, m.z - p.z) < MOUSE.catchRadius;
+  });
+  for (const mouse of caught) {
+    const aerial = p.pounceStartY - mouse.y >= MOUSE.aerialMinHeight;
+    const base = MOUSE.points + (aerial ? MOUSE.aerialBonus : 0);
+    removeMouse(g, mouse);
+    g.stats.miceCaught += 1;
+    events.push({ type: 'catch', mouse, aerial, award: award(g.score, base, { boost: g.boost > 0 }) });
   }
   const r = g.rival;
   const reachesRival =
@@ -130,11 +168,14 @@ function resolvePounce(g, events) {
 }
 
 function updateMice(g, dt, events) {
-  for (const mouse of g.mice) events.push(...updateMouse(mouse, g, dt));
-  const waiting = g.respawns.map((time) => time - dt);
-  g.respawns = waiting.filter((time) => time > 0);
-  for (let i = g.respawns.length; i < waiting.length; i += 1) {
-    events.push({ type: 'mouseSpawn', mouse: spawnMouse(g) });
+  for (const level of g.levels) {
+    const world = { grid: level.grid, rng: level.rng, player: g.player };
+    for (const mouse of g.mice) if (mouse.level === level.id) events.push(...updateMouse(mouse, world, dt));
+  }
+  const waiting = g.respawns.map((entry) => ({ ...entry, time: entry.time - dt }));
+  g.respawns = waiting.filter((entry) => entry.time > 0);
+  for (const entry of waiting) {
+    if (entry.time <= 0) events.push({ type: 'mouseSpawn', mouse: spawnMouse(g, entry.level) });
   }
 }
 
@@ -146,6 +187,7 @@ function takeHit(g, hit, events) {
   p.vy = 2.5;
   p.onGround = false;
   g.stats.hitsTaken += 1;
+  interruptNap(g, events);
   events.push({ type: 'playerHit', lost: penalize(g.score, RIVAL.hitPenalty) });
 }
 
@@ -161,7 +203,9 @@ function loseFight(g, events) {
 }
 
 function updateRivalCat(g, dt, events) {
-  for (const event of updateRival(g.rival, g, dt)) {
+  // Biscuit never leaves the home flat, so he only ever hunts the mice that live there.
+  const world = { grid: g.grid, rng: g.rng, player: g.player, elapsed: g.elapsed, mice: g.mice.filter((m) => m.level === 'home') };
+  for (const event of updateRival(g.rival, world, dt)) {
     if (event.type === 'rivalChoice') {
       g.mode = 'choice';
       events.push(event);
@@ -195,6 +239,24 @@ function tickTimers(g, dt, events) {
   tickScore(g.score, dt);
 }
 
+/** Reports going through a cat flap, and the first visit to each part of the world. */
+function trackTravel(g, events) {
+  const p = g.player;
+  flaps.forEach((flap, i) => {
+    const inTunnel = Math.abs(p.z - flap.z) < flap.width / 2 && p.y > flap.y0 - 0.2 && p.y < flap.y1 && Math.abs(p.x - flap.x) < FLAP_HALF_DEPTH;
+    const side = inTunnel ? Math.sign(p.x - flap.x) : 0;
+    const before = g.flapSides[i];
+    if (side !== 0 && before !== 0 && side !== before) events.push({ type: 'flapPass', flap: flap.id, direction: side < 0 ? 'west' : 'east' });
+    g.flapSides[i] = side;
+  });
+  const zone = zoneAt(p.x);
+  if (zone === g.zone) return;
+  g.zone = zone;
+  const first = !g.visited[zone];
+  g.visited[zone] = true;
+  events.push({ type: 'zoneEnter', zone, first, award: first ? awardFlat(g.score, EXPLORE.zonePoints) : null });
+}
+
 function movementIntent(p, input) {
   const forwardX = -Math.sin(p.yaw);
   const forwardZ = -Math.cos(p.yaw);
@@ -214,6 +276,8 @@ function movementIntent(p, input) {
   };
 }
 
+const STILL = Object.freeze({ wishX: 0, wishZ: 0, sprint: false, jump: false, speedScale: 1 });
+
 export function summarize(g) {
   return {
     score: g.score.total,
@@ -227,11 +291,17 @@ export function summarize(g) {
     hitsTaken: g.stats.hitsTaken,
     bestCombo: g.score.bestCombo,
     rivalOutcome: g.stats.rivalOutcome,
+    spotsFound: g.stats.spotsFound,
+    napsTaken: g.stats.napsTaken,
+    napsTotal: g.naps.spots.length,
+    puzzlesSolved: g.stats.puzzlesSolved,
+    puzzlesTotal: PUZZLE_IDS.length,
+    zonesVisited: Object.values(g.visited).filter(Boolean).length,
   };
 }
 
 /**
- * Advances the simulation. input: { moveX, moveZ, yaw, pitch, sprint, jump, action }
+ * Advances the simulation. input: { moveX, moveZ, yaw, pitch, sprint, jump, action, nap }
  * where moveX is strafe-right and moveZ is forward, both in -1..1.
  * Returns the list of events that happened, for audio/visual feedback.
  */
@@ -243,9 +313,12 @@ export function updateGame(g, input, dt) {
   p.pitch = input.pitch;
 
   tickTimers(g, dt, events);
-  if (input.action) handleAction(g, events);
-  events.push(...stepPlayer(p, g.colliders, movementIntent(p, input), dt));
+  const asleep = updateNaps(g, input, dt, events);
+  if (input.action && !asleep) handleAction(g, events);
+  events.push(...stepPlayer(p, g.colliders, asleep ? STILL : movementIntent(p, input), dt));
   resolvePounce(g, events);
+  updatePuzzles(g, dt, events);
+  trackTravel(g, events);
   updateMice(g, dt, events);
   updateRivalCat(g, dt, events);
 

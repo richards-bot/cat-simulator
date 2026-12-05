@@ -1,8 +1,17 @@
-import { WORLD } from '../config.js';
+import { FLAP, UPPER, WORLD } from '../config.js';
 import { bedroomParts } from './bedroom.js';
-import { box, partBounds } from './helpers.js';
+import { box, lift, partBounds, wallRun } from './helpers.js';
 import { kitchenParts } from './kitchen.js';
 import { livingRoomParts } from './living-room.js';
+import { upperBigBedroomParts, upperSmallBedroomParts } from './upper-bedrooms.js';
+import { upperBathroomParts, upperKitchenParts } from './upper-kitchen-bath.js';
+import { upperLivingParts } from './upper-living.js';
+import { UPPER_FLAP, upperCeiling, upperFloors, upperShellParts, upperWalls } from './upper-shell.js';
+import { YARD, yardParts } from './yard.js';
+
+export { dotTrail, foodSpots, lamps, melodySpots, mouseHoles, mugSpots, napSpots, sunbeams, upperMouseHoles, yarnSpots } from './spots.js';
+export { INSIDE_STAIRS, UPPER_ROOMS } from './upper-shell.js';
+export { OUTSIDE_STAIRS, YARD } from './yard.js';
 
 const { minX, maxX, minZ, maxZ, ceiling } = WORLD;
 const WALL = 0.3;
@@ -11,11 +20,21 @@ const HALF_T = 0.08;
 const DOOR_TOP = 2.0;
 const PLASTER = '#f7efe2';
 
-export const rooms = [
-  { id: 'living', name: 'Living room', x0: minX, x1: DIVIDER_X, z0: minZ, z1: maxZ, floor: 'wood', wall: '#f6dfb8' },
-  { id: 'kitchen', name: 'Kitchen', x0: DIVIDER_X, x1: maxX, z0: minZ, z1: 0, floor: 'tile', wall: '#cfe8d8' },
-  { id: 'bedroom', name: 'Bedroom', x0: DIVIDER_X, x1: maxX, z0: 0, z1: maxZ, floor: 'carpet', wall: '#ddd3ee' },
+const homeRooms = [
+  { id: 'living', zone: 'home', name: 'Living room', x0: minX, x1: DIVIDER_X, z0: minZ, z1: maxZ, y: 0, floor: 'wood', wall: '#f6dfb8' },
+  { id: 'kitchen', zone: 'home', name: 'Kitchen', x0: DIVIDER_X, x1: maxX, z0: minZ, z1: 0, y: 0, floor: 'tile', wall: '#cfe8d8' },
+  { id: 'bedroom', zone: 'home', name: 'Bedroom', x0: DIVIDER_X, x1: maxX, z0: 0, z1: maxZ, y: 0, floor: 'carpet', wall: '#ddd3ee' },
 ];
+
+/** Every floor the cat can stand on that is drawn as a textured sheet. */
+export const rooms = [
+  ...homeRooms,
+  { id: 'yard', zone: 'yard', name: 'Back yard', ...YARD, x1: -7, y: 0, floor: 'grass' },
+  ...upperFloors,
+];
+
+/** Ceilings, drawn as one sheet per flat. */
+export const ceilings = [{ x0: minX, x1: maxX, z0: minZ, z1: maxZ, y: ceiling }, upperCeiling];
 
 // Doorways through the dividing wall, as z ranges.
 export const doorways = [
@@ -23,13 +42,18 @@ export const doorways = [
   { z0: 2.1, z1: 3.1 },
 ];
 
+/** Cat flaps: real holes through a wall that runs along z at `x`. */
+export const flaps = [{ id: 'home', x: FLAP.x, z: FLAP.z, y0: FLAP.y0, y1: FLAP.y1, width: FLAP.width }, UPPER_FLAP];
+
 const wall = (x0, x1, z0, z1, color, y0 = 0, y1 = ceiling) =>
   box(x0, x1, y0, y1, z0, z1, color, { kind: 'wall' });
 
 function outerWalls() {
-  const [living, kitchen, bedroom] = rooms;
+  const [living, kitchen, bedroom] = homeRooms;
+  const flapGap = { a0: FLAP.z - FLAP.width / 2, a1: FLAP.z + FLAP.width / 2, bottom: FLAP.y0, top: FLAP.y1 };
   return [
-    wall(minX - WALL, minX, minZ - WALL, maxZ + WALL, living.wall),
+    // The west wall is also the back of the house as seen from the yard, so it is drawn with the yard.
+    ...wallRun('z', minX - WALL, minX, minZ - WALL, maxZ + WALL, 0, ceiling, living.wall, [flapGap], { zone: 'yard' }),
     wall(minX, DIVIDER_X, minZ - WALL, minZ, living.wall),
     wall(minX, DIVIDER_X, maxZ, maxZ + WALL, living.wall),
     wall(DIVIDER_X, maxX, minZ - WALL, minZ, kitchen.wall),
@@ -47,36 +71,41 @@ function innerWalls() {
     wall(x0, x1, minZ, north.z0, PLASTER),
     wall(x0, x1, north.z1, south.z0, PLASTER),
     wall(x0, x1, south.z1, maxZ, PLASTER),
-    wall(x0, x1, north.z0, north.z1, PLASTER, DOOR_TOP),
-    wall(x0, x1, south.z0, south.z1, PLASTER, DOOR_TOP),
+    box(x0, x1, DOOR_TOP, ceiling, north.z0, north.z1, PLASTER, { kind: 'wall', skirt: false }),
+    box(x0, x1, DOOR_TOP, ceiling, south.z0, south.z1, PLASTER, { kind: 'wall', skirt: false }),
     wall(x1, maxX, -HALF_T, HALF_T, PLASTER),
   ];
 }
 
-export const mouseHoles = [
-  { x: -0.4, z: -4.99, nx: 0, nz: 1 },
-  { x: -6.99, z: -2.6, nx: 1, nz: 0 },
-  { x: 5.6, z: -0.09, nx: 0, nz: -1 },
-  { x: 6.99, z: 0.9, nx: -1, nz: 0 },
+// The home flat's ceiling as a collision slab, now that the sky is open elsewhere.
+const homeCeilingSlab = box(minX - WALL, maxX + WALL, ceiling, ceiling + 0.2, minZ - WALL, maxZ + WALL, '#000000', {
+  hidden: true,
+  kind: 'slab',
+});
+
+const upperFurniture = lift(
+  [...upperLivingParts, ...upperKitchenParts, ...upperBathroomParts, ...upperBigBedroomParts, ...upperSmallBedroomParts],
+  UPPER.y,
+);
+
+export const walls = [...outerWalls(), ...innerWalls(), ...upperWalls];
+export const furniture = [
+  ...livingRoomParts,
+  ...kitchenParts,
+  ...bedroomParts,
+  homeCeilingSlab,
+  ...yardParts,
+  ...upperShellParts,
+  ...upperFurniture,
 ];
 
-export const foodSpots = [
-  { id: 'kibble', name: 'Kibble', emoji: '🥣', points: 10, x: 1.7, y: 0.01, z: -0.6, hint: 'kitchen floor' },
-  { id: 'milk', name: 'Milk', emoji: '🥛', points: 10, x: 1.6, y: 0, z: 4.3, hint: 'bedroom floor' },
-  { id: 'sausage', name: 'Sausage', emoji: '🌭', points: 15, x: -3, y: 0.42, z: 0.6, hint: 'coffee table' },
-  { id: 'treats', name: 'Treats', emoji: '🍪', points: 15, x: 5.5, y: 0.56, z: 3.3, hint: 'on the bed' },
-  { id: 'cheese', name: 'Cheese', emoji: '🧀', points: 20, x: 3.8, y: 0.75, z: -1.9, hint: 'dining table' },
-  { id: 'salmon', name: 'Salmon', emoji: '🍣', points: 25, x: 2.9, y: 0.74, z: 4.55, hint: 'on the desk' },
-  { id: 'fish', name: 'Fish', emoji: '🐟', points: 30, x: 4.6, y: 0.9, z: -4.58, hint: 'kitchen counter' },
-  { id: 'cream', name: 'Cream', emoji: '🍦', points: 35, x: -3, y: 0.94, z: 4.85, hint: 'living-room windowsill' },
-  { id: 'chicken', name: 'Chicken', emoji: '🍗', points: 40, x: 6.6, y: 1.75, z: -4.65, hint: 'top of the fridge' },
-  { id: 'tuna', name: 'Tuna', emoji: '🥫', points: 50, x: -5.9, y: 1.8, z: -4.8, hint: 'top of the bookshelf' },
-];
+/** Which part of the world a point is in: 'home', 'yard' or 'upper'. */
+export function zoneAt(x) {
+  if (x >= minX - WALL) return 'home';
+  return x < YARD.x0 ? 'upper' : 'yard';
+}
 
-export const walls = [...outerWalls(), ...innerWalls()];
-export const furniture = [...livingRoomParts, ...kitchenParts, ...bedroomParts];
-
-/** Axis-aligned collision boxes for every solid part in the flat. */
+/** Axis-aligned collision boxes for every solid part in the world. */
 export function buildColliders() {
   return [...walls, ...furniture].filter((part) => part.solid).map(partBounds);
 }

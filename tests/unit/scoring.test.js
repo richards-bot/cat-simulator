@@ -75,8 +75,9 @@ describe('scoring', () => {
 
   it('maps totals to ranks', () => {
     expect(rankFor(0).title).toBe('Sleepy Kitten');
-    expect(rankFor(150).title).toBe('House Cat');
-    expect(rankFor(300).title).toBe('Top Cat');
-    expect(rankFor(999).title).toBe('Legendary Mouser');
+    expect(rankFor(299).title).toBe('Sleepy Kitten');
+    expect(rankFor(300).title).toBe('House Cat');
+    expect(rankFor(600).title).toBe('Top Cat');
+    expect(rankFor(1000).title).toBe('Legendary Mouser');
   });
 });

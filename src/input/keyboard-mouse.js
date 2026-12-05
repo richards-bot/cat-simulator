@@ -16,7 +16,7 @@ const GAME_KEYS = new Set([...Object.keys(MOVE_KEYS), 'ArrowLeft', 'ArrowRight',
 
 /**
  * Desktop input: WASD/arrows to move, mouse (pointer lock or drag) to look,
- * Space to jump, E / F / click to act, Shift to sprint.
+ * Space to jump, E / F / click to act, Q / Z to nap, Shift to sprint.
  * Arrow left/right turn the camera so the game is playable from the keyboard alone.
  */
 export function attachKeyboardMouse(canvas, look, signals, isActive) {
@@ -33,6 +33,7 @@ export function attachKeyboardMouse(canvas, look, signals, isActive) {
     held.add(event.code);
     if (event.code === 'Space') signals.jump();
     if (event.code === 'KeyE' || event.code === 'KeyF' || event.code === 'Enter') signals.action();
+    if (event.code === 'KeyQ' || event.code === 'KeyZ') signals.nap();
   }
 
   function onMouseMove(event) {

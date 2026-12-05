@@ -365,3 +365,63 @@
     100% { opacity: 0; }
   }
 }
+
+/* --- Expansion: quest line, atmosphere and naps ------------------------------------------- */
+
+.tracker-quest {
+  background: rgb(91 58 140 / 86%);
+}
+
+.tracker-quest:has(.tracker-arrow[hidden]) {
+  padding-left: 12px;
+}
+
+/* A soft darkening at the edges gives the view some depth without costing a single draw call. */
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgb(20 14 30 / 30%) 100%);
+  z-index: -1;
+}
+
+/* Eyelids: two soft bars that close when the cat naps, leaving a sleepy slit to peek through. */
+.eyelids {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.eyelids i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #1b1424;
+  opacity: 0.94;
+  transition: height 0.7s ease-in-out;
+}
+
+.eyelids i:first-child {
+  top: 0;
+  border-radius: 0 0 50% 50% / 0 0 26px 26px;
+}
+
+.eyelids i:last-child {
+  bottom: 0;
+  border-radius: 50% 50% 0 0 / 26px 26px 0 0;
+}
+
+.hud.is-napping .eyelids i {
+  height: 43%;
+}
+
+.hud.is-napping .prompt {
+  top: 50%;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eyelids i { transition: none; }
+}

@@ -96,3 +96,59 @@ export function windowZ(cx, wallZ, inward, w, y0, y1) {
     boxAt(cx, wallZ + inward * 0.15, w + 0.2, 0.3, y0 - bar - 0.04, y0 - bar, frame),
   ];
 }
+
+/** Raises parts written at floor level (y = 0) onto another storey. */
+export function lift(parts, dy) {
+  return parts.map((part) =>
+    part.shape === 'box' ? { ...part, y0: part.y0 + dy, y1: part.y1 + dy } : { ...part, y: part.y + dy },
+  );
+}
+
+/** Mirrors box parts across the x = z diagonal, turning a z-facing fixture into an x-facing one. */
+function swapAxes(part) {
+  return { ...part, x0: part.z0, x1: part.z1, z0: part.x0, z1: part.x1 };
+}
+
+/** Window on a wall that runs along z; `inward` is the unit x direction into the room. */
+export function windowX(cz, wallX, inward, w, y0, y1) {
+  return windowZ(cz, wallX, inward, w, y0, y1).map(swapAxes);
+}
+
+/**
+ * A wall with gaps in it. `axis` is the direction the wall runs along ('x' or 'z'); it spans
+ * run0..run1 along that axis and across0..across1 through its thickness.
+ * openings: [{ a0, a1, top, bottom }] — a doorway reaches the floor, a cat flap sets `bottom`.
+ */
+export function wallRun(axis, across0, across1, run0, run1, y0, y1, color, openings = [], opts = {}) {
+  const piece = (a, b, ya, yb, extra = {}) =>
+    axis === 'x'
+      ? box(a, b, ya, yb, across0, across1, color, { kind: 'wall', ...opts, ...extra })
+      : box(across0, across1, ya, yb, a, b, color, { kind: 'wall', ...opts, ...extra });
+  const parts = [];
+  let cursor = run0;
+  for (const gap of [...openings].sort((a, b) => a.a0 - b.a0)) {
+    if (gap.a0 > cursor) parts.push(piece(cursor, gap.a0, y0, y1));
+    // Lintels and sills never carry skirting: it would cut across the opening.
+    if (gap.top < y1) parts.push(piece(gap.a0, gap.a1, gap.top, y1, { skirt: false }));
+    if (gap.bottom !== undefined && gap.bottom > y0) parts.push(piece(gap.a0, gap.a1, y0, gap.bottom, { skirt: false }));
+    cursor = gap.a1;
+  }
+  if (cursor < run1) parts.push(piece(cursor, run1, y0, y1));
+  return parts;
+}
+
+/** A flight of solid steps. `dir` is +1 / -1 along z; step i (from 1) tops out at y0 + i * rise. */
+export function stairsZ(x0, x1, zStart, dir, count, rise, run, y0, color, firstIndex = 1) {
+  const steps = [];
+  for (let i = 0; i < count; i += 1) {
+    const za = zStart + dir * run * i;
+    const zb = za + dir * run;
+    steps.push(box(x0, x1, y0, y0 + rise * (firstIndex + i), Math.min(za, zb), Math.max(za, zb), color, { kind: 'step' }));
+  }
+  return steps;
+}
+
+/** Collision-only box: keeps the cat inside the world without drawing anything. */
+export function barrier(x0, x1, y0, y1, z0, z1) {
+  return box(x0, x1, y0, y1, z0, z1, '#000000', { hidden: true, kind: 'barrier' });
+}

@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="/src/styles/main.css" />
   </head>
   <body>
-    <canvas id="game-canvas" tabindex="0" aria-label="First-person view of the flat"></canvas>
+    <canvas id="game-canvas" tabindex="0" aria-label="First-person view of the world"></canvas>
 
     <div id="hud" class="hud" hidden>
       <div class="hud-top">
@@ -20,14 +20,16 @@
               <span class="panel-label">Score</span>
               <output id="score" class="score-value" aria-label="Score">0</output>
             </div>
-            <div class="goal-bar" role="progressbar" aria-label="Progress to goal" aria-valuemin="0" aria-valuemax="300" aria-valuenow="0" id="goal-bar">
+            <div class="goal-bar" role="progressbar" aria-label="Progress to goal" aria-valuemin="0" aria-valuemax="600" aria-valuenow="0" id="goal-bar">
               <div id="goal-fill" class="goal-fill"></div>
             </div>
-            <div id="goal-text" class="goal-text">Goal 300</div>
+            <div id="goal-text" class="goal-text">Goal 600</div>
           </div>
           <div class="hud-chips">
-            <span class="chip" title="Food eaten">🍗 <span id="food-count">0/10</span></span>
+            <span class="chip" title="Food eaten">🍗 <span id="food-count">0/16</span></span>
             <span class="chip" title="Mice caught">🐭 <span id="mouse-count">0</span></span>
+            <span class="chip" title="Puzzles solved">🧩 <span id="puzzle-count">0/4</span></span>
+            <span class="chip" title="Nap spots slept in">💤 <span id="nap-count">0/13</span></span>
             <span class="chip chip-combo" id="combo" hidden></span>
             <span class="chip chip-boost" id="boost" hidden></span>
             <span class="chip chip-friend" id="friend" hidden>💛 Biscuit is helping</span>
@@ -35,7 +37,7 @@
         </div>
         <div class="panel timer-panel" id="timer-panel">
           <span aria-hidden="true">⏰</span>
-          <output id="timer" aria-label="Time left">3:30</output>
+          <output id="timer" aria-label="Time left">8:00</output>
         </div>
         <div class="hud-buttons">
           <button id="btn-mute" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="false">🔊</button>
@@ -46,6 +48,10 @@
             <div class="tracker" id="scent" hidden>
               <span class="tracker-arrow" id="scent-arrow" aria-hidden="true">➤</span>
               <span id="scent-label"></span>
+            </div>
+            <div class="tracker tracker-quest" id="quest" hidden>
+              <span class="tracker-arrow" id="quest-arrow" aria-hidden="true" hidden>➤</span>
+              <span id="quest-label"></span>
             </div>
             <div class="tracker tracker-rival" id="rival-tracker" hidden>
               <span class="tracker-arrow" id="rival-arrow" aria-hidden="true">➤</span>
@@ -70,6 +76,8 @@
         <div class="paw paw-right"><i></i><i></i><i></i></div>
       </div>
       <div class="hit-flash" id="hit-flash" aria-hidden="true"></div>
+      <div class="vignette" aria-hidden="true"></div>
+      <div class="eyelids" aria-hidden="true"><i></i><i></i></div>
     </div>
 
     <div id="touch-controls" class="touch-controls" hidden>
@@ -78,6 +86,9 @@
       </div>
       <button id="btn-jump" class="touch-button touch-jump" type="button" aria-label="Jump">
         <span aria-hidden="true">⤴</span><small>Jump</small>
+      </button>
+      <button id="btn-nap" class="touch-button touch-nap" type="button" aria-label="Nap">
+        <span aria-hidden="true">💤</span><small>Nap</small>
       </button>
       <button id="btn-action" class="touch-button touch-action" type="button" aria-label="Pounce">
         <span id="action-icon" aria-hidden="true">🐾</span><small id="action-text">Pounce</small>
@@ -89,13 +100,14 @@
         <p class="eyebrow">A day in the life of a house cat</p>
         <h1 id="start-title">🐾 Whiskers at Home</h1>
         <p class="lead">
-          The humans are out. <strong>Fill your belly: score <span class="js-target">300</span> points</strong> before they
-          get back by eating every snack you can find and catching mice.
+          The humans are out. <strong>Have the best day ever: score <span class="js-target">600</span> points</strong> before
+          they get back — snacks, mice, puzzles and naps all count.
         </p>
         <ul class="tips">
-          <li><span aria-hidden="true">🍗</span> Sniff out food — the best snacks are up high, so jump on the furniture.</li>
-          <li><span aria-hidden="true">🐭</span> Pounce on mice. Leap down from furniture for an ambush bonus.</li>
-          <li><span aria-hidden="true">🚪</span> Keep an eye on the cat flap. Someone may drop by…</li>
+          <li><span aria-hidden="true">🍗</span> Sniff out food and pounce on mice. The best snacks are up high.</li>
+          <li><span aria-hidden="true">🚪</span> The cat flap is yours too: outside, stairs lead up to the neighbours’ flat.</li>
+          <li><span aria-hidden="true">🧩</span> Four puzzles to crack. Start by pouncing on the red dot.</li>
+          <li><span aria-hidden="true">💤</span> Find odd places to nap. Each one scores once — no dozing twice.</li>
         </ul>
         <div class="controls-grid">
           <div class="controls-box" id="help-desktop">
@@ -104,7 +116,8 @@
               <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd></div>
               <div><dt>Mouse / <kbd>←</kbd><kbd>→</kbd></dt><dd>Look</dd></div>
               <div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div>
-              <div><dt><kbd>E</kbd> / click</dt><dd>Eat or pounce</dd></div>
+              <div><dt><kbd>E</kbd> / click</dt><dd>Eat, bat or pounce</dd></div>
+              <div><dt><kbd>Q</kbd></dt><dd>Nap</dd></div>
               <div><dt><kbd>Shift</kbd></dt><dd>Run</dd></div>
               <div><dt><kbd>P</kbd> / <kbd>Esc</kbd></dt><dd>Pause</dd></div>
               <div><dt><kbd>M</kbd></dt><dd>Sound on / off</dd></div>
@@ -116,7 +129,8 @@
               <div><dt>Left thumb</dt><dd>Joystick — push all the way to run</dd></div>
               <div><dt>Right thumb</dt><dd>Drag anywhere to look</dd></div>
               <div><dt>⤴ button</dt><dd>Jump</dd></div>
-              <div><dt>🐾 button</dt><dd>Eat or pounce</dd></div>
+              <div><dt>🐾 button</dt><dd>Eat, bat or pounce</dd></div>
+              <div><dt>💤 button</dt><dd>Nap</dd></div>
             </dl>
           </div>
         </div>
@@ -129,6 +143,8 @@
       <div class="card card-small" role="dialog" aria-modal="true" aria-labelledby="pause-title">
         <h2 id="pause-title">😴 Cat nap</h2>
         <p>The game is paused. <span class="desktop-only">Press <kbd>M</kbd> to turn sound on or off.</span></p>
+        <p class="progress-heading" id="pause-progress"></p>
+        <ul class="progress-list" id="pause-hints"></ul>
         <button id="btn-resume" class="big-button" type="button">Resume</button>
         <button id="btn-restart" class="ghost-button" type="button">Restart</button>
       </div>
@@ -168,6 +184,8 @@
           <li><span aria-hidden="true">🍗</span><b id="over-food">0/10</b><small>snacks eaten</small></li>
           <li><span aria-hidden="true">🐭</span><b id="over-mice">0</b><small>mice caught</small></li>
           <li><span aria-hidden="true">🔥</span><b id="over-combo">0</b><small>best combo</small></li>
+          <li><span aria-hidden="true">🧩</span><b id="over-puzzles">0/4</b><small>puzzles solved</small></li>
+          <li><span aria-hidden="true">💤</span><b id="over-naps">0/13</b><small>nap spots</small></li>
         </ul>
         <p id="over-rival" class="rival-line"></p>
         <p class="best" id="over-best"></p>

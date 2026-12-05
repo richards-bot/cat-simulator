@@ -79,19 +79,35 @@ function catTree() {
   ];
 }
 
+// The back door onto the yard. The cat flap in it is a real hole through the wall (see index.js).
 function frontDoor() {
   const x = -6.985;
   return [
-    boxAt(x, 0, 0.03, 0.95, 0, 2.05, '#2f6f73', DECO),
+    boxAt(x, 0, 0.03, 0.95, 0.46, 2.05, '#2f6f73', DECO),
+    boxAt(x, -0.36, 0.03, 0.22, 0, 0.46, '#2f6f73', DECO),
+    boxAt(x, 0.36, 0.03, 0.22, 0, 0.46, '#2f6f73', DECO),
     boxAt(x + 0.01, 0, 0.03, 0.7, 1.15, 1.85, '#3b8589', DECO),
-    boxAt(x + 0.01, 0, 0.03, 0.7, 0.55, 1.05, '#3b8589', DECO),
+    boxAt(x + 0.01, 0, 0.03, 0.7, 0.6, 1.05, '#3b8589', DECO),
     ball(x + 0.05, 1.0, 0.36, 0.04, '#f2c14e', { solid: false, mat: 'metal' }),
-    // Dark tunnel behind the flap plus a chunky frame so the flap reads from across the room.
-    boxAt(x + 0.018, 0, 0.012, 0.36, 0.04, 0.4, '#0d0f12', DECO),
-    boxAt(x + 0.024, 0, 0.03, 0.46, 0.4, 0.45, '#f4ede0', DECO),
-    boxAt(x + 0.024, -0.205, 0.03, 0.05, 0, 0.45, '#f4ede0', DECO),
-    boxAt(x + 0.024, 0.205, 0.03, 0.05, 0, 0.45, '#f4ede0', DECO),
+    // A chunky frame so the flap reads from across the room.
+    boxAt(x + 0.024, 0, 0.03, 0.6, 0.46, 0.51, '#f4ede0', DECO),
+    boxAt(x + 0.024, -0.275, 0.03, 0.05, 0, 0.51, '#f4ede0', DECO),
+    boxAt(x + 0.024, 0.275, 0.03, 0.05, 0, 0.51, '#f4ede0', DECO),
     boxAt(-6.45, 0, 0.6, 0.9, 0, 0.012, '#8d6b4a', { solid: false, mat: 'fabric' }),
+  ];
+}
+
+// If I fits, I sits: an open-topped delivery box by the south wall.
+function cardboardBox() {
+  const card = '#c9a36b';
+  return [
+    boxAt(-0.9, 4.4, 0.6, 0.5, 0, 0.03, card),
+    boxAt(-1.185, 4.4, 0.03, 0.5, 0.03, 0.3, card),
+    boxAt(-0.615, 4.4, 0.03, 0.5, 0.03, 0.3, card),
+    boxAt(-0.9, 4.165, 0.6, 0.03, 0.03, 0.3, card),
+    boxAt(-0.9, 4.635, 0.6, 0.03, 0.03, 0.3, card),
+    boxAt(-0.9, 4.13, 0.6, 0.1, 0.28, 0.3, '#b98f58', DECO),
+    boxAt(-0.9, 4.149, 0.2, 0.004, 0.12, 0.2, '#8a6a42', DECO),
   ];
 }
 
@@ -140,6 +156,7 @@ export const livingRoomParts = [
   ...bookshelf(),
   ...catTree(),
   ...frontDoor(),
+  ...cardboardBox(),
   ...lamps(),
   ...plant(),
   ...windowZ(-3, 5, -1, 2.0, 1.0, 1.9),

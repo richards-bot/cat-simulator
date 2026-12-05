@@ -115,3 +115,40 @@
     bottom: calc(146px + var(--safe-bottom));
   }
 }
+
+/* Nap: a third, smaller button tucked above the jump button. */
+.touch-nap {
+  right: calc(214px + var(--safe-right));
+  bottom: calc(14px + var(--safe-bottom));
+  width: 64px;
+  height: 64px;
+  background: #c9b6ff;
+}
+
+.touch-nap span {
+  font-size: 1.5rem;
+}
+
+.touch-nap small {
+  font-size: 0.7rem;
+}
+
+.touch-nap.is-ready {
+  background: #e6dcff;
+  animation: glow 0.7s ease-in-out infinite;
+}
+
+@media (max-height: 460px) {
+  .touch-nap { width: 58px; height: 58px; right: calc(194px + var(--safe-right)); bottom: calc(8px + var(--safe-bottom)); }
+}
+
+@media (orientation: portrait) {
+  .touch-nap {
+    right: calc(126px + var(--safe-right));
+    bottom: calc(24px + var(--safe-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .touch-nap.is-ready { animation: none; box-shadow: var(--shadow), 0 0 0 6px rgb(201 182 255 / 60%); }
+}

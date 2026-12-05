@@ -36,8 +36,9 @@ describe('a new game', () => {
   it('starts in the living room with food, mice and a full clock', () => {
     const game = newGame();
     expect(game.mode).toBe('playing');
-    expect(game.foods).toHaveLength(10);
-    expect(game.mice).toHaveLength(MOUSE.count);
+    expect(game.foods).toHaveLength(16);
+    expect(game.mice).toHaveLength(MOUSE.count + MOUSE.upperCount);
+    expect(game.mice.filter((m) => m.level === 'home')).toHaveLength(MOUSE.count);
     expect(game.score.total).toBe(0);
     expect(game.rival.state).toBe('outside');
     expect(game.player.x).toBe(PLAYER.start.x);
@@ -171,11 +172,11 @@ describe('hunting', () => {
     const game = newGame();
     mouseAhead(game);
     run(game, 0.5, tap());
-    expect(game.mice).toHaveLength(MOUSE.count - 1);
+    expect(game.mice).toHaveLength(MOUSE.count + MOUSE.upperCount - 1);
     place(game, 6, 1.9, -4.6);
     const events = run(game, MOUSE.respawnMax + 0.5);
     expect(ofType(events, 'mouseSpawn')).toHaveLength(1);
-    expect(game.mice).toHaveLength(MOUSE.count);
+    expect(game.mice.filter((m) => m.level === 'home')).toHaveLength(MOUSE.count);
   });
 });
 
@@ -194,7 +195,7 @@ describe('objective and round end', () => {
     const events = run(game, 3.2);
     expect(ofType(events, 'tick').map((e) => e.seconds)).toEqual([2, 1]);
     const [over] = ofType(events, 'gameOver');
-    expect(over.summary).toMatchObject({ score: 0, goalReached: false, foodsTotal: 10, rivalOutcome: 'none' });
+    expect(over.summary).toMatchObject({ score: 0, goalReached: false, foodsTotal: 16, rivalOutcome: 'none' });
     expect(over.summary.rank.title).toBe('Sleepy Kitten');
     expect(game.mode).toBe('over');
     expect(run(game, 1, { moveZ: 1 })).toHaveLength(0);

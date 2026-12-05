@@ -11,6 +11,7 @@ export function createMouse(id, hole, grid, rng) {
   return {
     id,
     x: start.x,
+    y: grid.y ?? 0,
     z: start.z,
     heading: Math.atan2(hole.nx, hole.nz),
     state: 'wander',
@@ -100,7 +101,9 @@ export function updateMouse(mouse, world, dt) {
   const events = [];
   const { player } = world;
   const distance = Math.hypot(mouse.x - player.x, mouse.z - player.z);
-  const seen = player.y < MOUSE.sightHeight;
+  // Mice only notice a cat on their own storey, and not one perched well above them.
+  const rise = player.y - mouse.y;
+  const seen = rise < MOUSE.sightHeight && rise > -MOUSE.sightDepth;
 
   if (mouse.state !== 'flee' && seen && distance < MOUSE.alertRadius) {
     mouse.state = 'flee';

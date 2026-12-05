@@ -8,7 +8,7 @@ const DEAD_ZONE = 0.12;
  * steer the joystick while the right thumb looks around or taps a button.
  */
 export function attachTouch(elements, look, signals, isActive) {
-  const { canvas, zone, base, knob, jumpButton, actionButton } = elements;
+  const { canvas, zone, base, knob, jumpButton, actionButton, napButton } = elements;
   const stick = { pointerId: null, originX: 0, originY: 0, x: 0, y: 0 };
   const lookTouch = { pointerId: null, lastX: 0, lastY: 0 };
 
@@ -94,6 +94,7 @@ export function attachTouch(elements, look, signals, isActive) {
   }
   bindButton(jumpButton, signals.jump);
   bindButton(actionButton, signals.action);
+  bindButton(napButton, signals.nap);
 
   return {
     poll() {

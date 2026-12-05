@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeEvent, describeSummary, formatTime, nearestScent, relativeBearing } from '../../src/ui/feedback.js';
+import { createGame, updateGame } from '../../src/game/game-state.js';
+import { PUZZLE_IDS } from '../../src/game/puzzles/index.js';
+import {
+  actionContext,
+  describeEvent,
+  describeProgress,
+  describeSummary,
+  formatTime,
+  nearestScent,
+  promptText,
+  questHint,
+  relativeBearing,
+} from '../../src/ui/feedback.js';
 
 const award = (points, multiplier = 1) => ({ points, multiplier, combo: 1 });
 const food = { id: 'fish', name: 'Fish', emoji: '🐟', points: 30 };
@@ -125,5 +137,178 @@ describe('tracking', () => {
     expect(nearestScent({ player: { ...player, y: 1.8 }, foods }).level).toBe('down');
     expect(nearestScent({ player: { ...player, x: 0, z: -5 }, foods }).level).toBe('level');
     expect(nearestScent({ player, foods: [foods[0]] })).toBeNull();
+  });
+});
+
+describe('expansion feedback', () => {
+  const points = (n) => ({ points: n, multiplier: 1, combo: 1 });
+  const spot = { id: 'sink', name: 'kitchen sink', emoji: '🚰' };
+
+  it('rewards new territory once and keeps quiet on later visits', () => {
+    const first = describeEvent({ type: 'zoneEnter', zone: 'upper', first: true, award: points(15) });
+    expect(first.popup).toBe('+15 🧭 New territory!');
+    expect(first.toast).toContain('upstairs flat');
+    const again = describeEvent({ type: 'zoneEnter', zone: 'upper', first: false, award: null });
+    expect(again.popup).toBeUndefined();
+    expect(again.toast).toBeUndefined();
+    expect(describeEvent({ type: 'zoneEnter', zone: 'yard', first: false, award: null }).sound).toBe('birds');
+    expect(describeEvent({ type: 'flapPass', flap: 'home', direction: 'out' }).sound).toBe('flap');
+  });
+
+  it('tells a scoring nap from a repeat and from an ordinary doze', () => {
+    expect(describeEvent({ type: 'spotFound', spot, award: points(5) }).popup).toBe('+5 🚰 Found: kitchen sink');
+    const scored = describeEvent({ type: 'napDone', spot, repeat: false, award: points(40), count: 2, total: 13 });
+    expect(scored.popup).toBe('+40 💤 Napped: kitchen sink');
+    expect(scored.toast).toContain('2 of 13');
+    const repeat = describeEvent({ type: 'napDone', spot, repeat: true, award: null });
+    expect(repeat.popup).toBeUndefined();
+    expect(repeat.toast).toContain('already napped in the kitchen sink');
+    expect(describeEvent({ type: 'napDone', spot: null, repeat: false, award: null }).toast).toContain('nothing special');
+    expect(describeEvent({ type: 'napInterrupted' }).tone).toBe('bad');
+    expect(describeEvent({ type: 'napStart' }).sound).toBe('snooze');
+    expect(describeEvent({ type: 'allNapped', award: points(100) }).popup).toContain('+100');
+  });
+
+  it('gives every puzzle step its own clear message', () => {
+    const next = { where: 'out in the yard' };
+    const caught = describeEvent({ type: 'dotCaught', step: 2, total: 5, award: points(10), next });
+    expect(caught.popup).toBe('+10 🔴 Got it! 2/5');
+    expect(caught.toast).toContain('out in the yard');
+    expect(describeEvent({ type: 'dotCaught', step: 5, total: 5, award: points(10), next: null }).toast).toBeUndefined();
+
+    const mugs = [
+      { color: 'red', emoji: '🔴' },
+      { color: 'blue', emoji: '🔵' },
+    ];
+    expect(describeEvent({ type: 'noteRead', order: mugs }).toast).toContain('🔴 red → 🔵 blue');
+    const mug = { emoji: '☕', color: 'red' };
+    expect(describeEvent({ type: 'mugKnocked', mug, progress: 1, total: 3, award: points(10) }).popup).toBe('+10 ☕ Crash! 1/3');
+    expect(describeEvent({ type: 'mugKnocked', mug, progress: 1, total: 3, award: null }).popup).toBe('☕ Crash! 1/3');
+    expect(describeEvent({ type: 'mugWrong', noteRead: true }).toast).toContain('order on the note');
+    expect(describeEvent({ type: 'mugWrong', noteRead: false }).toast).toContain('Is there a note');
+
+    expect(describeEvent({ type: 'melodyNote', pad: { index: 2 } }).sound).toBe('note2');
+    expect(describeEvent({ type: 'melodyReady' }).toast).toContain('Your turn');
+    expect(describeEvent({ type: 'melodyWrong' }).tone).toBe('bad');
+    expect(describeEvent({ type: 'yarnReset' }).toast).toContain('yarn');
+
+    for (const id of PUZZLE_IDS) {
+      const solved = describeEvent({ type: 'puzzleSolved', id, award: points(90), count: 1, total: 4 });
+      expect(solved.popup).toMatch(/^\+90 🧩 .+ solved! 1\/4$/);
+      expect(solved.toast).toBeTruthy();
+    }
+    expect(describeEvent({ type: 'allPuzzles', award: points(100) }).popup).toContain('Every puzzle solved');
+  });
+});
+
+describe('action prompt', () => {
+  const place = (game, x, y, z) => Object.assign(game.player, { x, y, z, vx: 0, vy: 0, vz: 0, onGround: true });
+
+  it('offers to pounce by default, with no prompt text', () => {
+    const game = createGame({ seed: 3 });
+    place(game, 0, 0, 3.5);
+    const context = actionContext(game);
+    expect(context.kind).toBe('pounce');
+    expect(promptText(context, false)).toBe('');
+  });
+
+  it('offers to eat food in reach, worded for keys or for touch', () => {
+    const game = createGame({ seed: 3 });
+    const food = game.foods[0];
+    place(game, food.x, food.y, food.z + 0.3);
+    game.player.yaw = 0;
+    const context = actionContext(game);
+    expect(context).toEqual({ kind: 'eat', target: food.name.toLowerCase() });
+    expect(promptText(context, false)).toBe(`Press E to eat the ${food.name.toLowerCase()}`);
+    expect(promptText(context, true)).toContain('Tap 🍽️');
+  });
+
+  it('offers a nap in an unusual spot until it has been slept in, then counts the nap down', () => {
+    const game = createGame({ seed: 3 });
+    const spot = game.naps.spots.find((s) => s.id === 'doormat');
+    place(game, spot.x, spot.y, spot.z);
+    const context = actionContext(game);
+    expect(context).toEqual({ kind: 'nap', target: spot.name });
+    expect(promptText(context, false)).toBe(`Press Q to nap in the ${spot.name}`);
+    expect(promptText(context, true)).toBe(`Tap 💤 to nap in the ${spot.name}`);
+
+    updateGame(game, { moveX: 0, moveZ: 0, yaw: 0, pitch: 0, nap: true }, 1 / 60);
+    const napping = actionContext(game);
+    expect(napping.kind).toBe('napping');
+    expect(promptText(napping, false)).toMatch(/^💤 Napping… \d$/);
+
+    for (let i = 0; i < 60 * 4; i += 1) updateGame(game, { moveX: 0, moveZ: 0, yaw: 0, pitch: 0 }, 1 / 60);
+    expect(spot.napped).toBe(true);
+    expect(actionContext(game).kind).toBe('pounce');
+  });
+
+  it('offers to bat a mug the cat is standing next to', () => {
+    const game = createGame({ seed: 3 });
+    const mug = game.puzzles.mugs.mugs[0];
+    place(game, mug.x, mug.y, mug.z - 0.1);
+    const context = actionContext(game);
+    expect(context).toEqual({ kind: 'bat', target: `${mug.color} mug` });
+    expect(promptText(context, true)).toContain('Tap 🐾 to bat');
+    expect(promptText(context, false)).toContain('Press E to bat');
+  });
+});
+
+describe('quest line and pause notebook', () => {
+  const place = (game, x, y, z) => Object.assign(game.player, { x, y, z });
+
+  it('points at the red dot from anywhere, saying which storey it is on', () => {
+    const game = createGame({ seed: 3 });
+    const { dot } = game.puzzles;
+    const hint = questHint(game);
+    expect(hint.target).toBe(dot);
+    expect(hint.text).toMatch(/^🔴 Red dot · \d+ m$/);
+    place(game, -20, 3, 4);
+    expect(questHint(game).text).toContain('downstairs');
+    dot.y = 3;
+    place(game, 0, 0, 0);
+    expect(questHint(game).text).toContain('upstairs');
+    dot.solved = true;
+    expect(questHint(game)).toBeNull();
+  });
+
+  it('names the puzzle the cat is standing at', () => {
+    const game = createGame({ seed: 3 });
+    const { mugs, melody, yarn } = game.puzzles;
+    place(game, mugs.mugs[1].x, 3, mugs.mugs[1].z + 0.6);
+    expect(questHint(game).text).toContain('note on the fridge');
+    mugs.noteRead = true;
+    expect(questHint(game).text).toMatch(/^☕ Knock off (\S+ \w+ → ){2}\S+ \w+ · 0\/3$/);
+
+    place(game, melody.x, melody.y, melody.z);
+    expect(questHint(game).text).toBe('🎹 Watch the mat…');
+    melody.phase = 'input';
+    melody.progress = 1;
+    expect(questHint(game).text).toBe('🎹 Copy the tune ●○○○');
+
+    place(game, yarn.x + 0.5, yarn.y, yarn.z);
+    expect(questHint(game)).toEqual({ text: '🧶 Roll the yarn into the basket', target: yarn });
+  });
+
+  it('lists what is left on the pause screen and drops lines as things get done', () => {
+    const game = createGame({ seed: 3 });
+    const fresh = describeProgress(game);
+    expect(fresh.heading).toBe('🧩 0/4 puzzles · 💤 0/13 naps');
+    expect(fresh.lines).toHaveLength(5);
+    expect(fresh.lines.at(-1)).toContain('13 nap spots still to find');
+
+    const { dot, mugs, melody, yarn } = game.puzzles;
+    dot.solved = true;
+    melody.solved = true;
+    yarn.solved = true;
+    mugs.noteRead = true;
+    game.naps.spots.forEach((spot, i) => {
+      spot.found = i > 0;
+      spot.napped = i > 1;
+    });
+    const later = describeProgress(game);
+    expect(later.lines).toHaveLength(3);
+    expect(later.lines[0]).toContain('in the order');
+    expect(later.lines[1]).toBe(`💤 Found but not slept in: ${game.naps.spots[1].name}.`);
+    expect(later.lines[2]).toContain('1 nap spot still to find');
   });
 });

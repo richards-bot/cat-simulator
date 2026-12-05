@@ -1,21 +1,30 @@
 import * as THREE from 'three';
 
 import { PLAYER } from '../game/config.js';
+import { lamps, zoneAt } from '../game/layout/index.js';
 import { createActors } from './actors.js';
 import { createEffects } from './effects.js';
 import { buildFlat } from './flat-builder.js';
+import { createProps } from './props.js';
+import { createSky } from './sky.js';
 
+const MAX_SPRING_STEP = 1 / 30;
 const BASE_FOV = 75;
 const PORTRAIT_FOV = 92;
-const LAMPS = [
-  [-1.45, 0.9, 2.6, '#ffd9a0'],
-  [0.45, 1.6, 4.5, '#ffd9a0'],
-  [6.7, 0.85, 2.1, '#ffc6e0'],
-  [4, 2.3, -2.2, '#fff4e0'],
-];
+// A phone cannot afford a light per lamp, so a small pool is moved to the lamps nearest the cat.
+const LAMP_POOL = 4;
+const LAMP_RANGE = 6;
+const LAMP_REFRESH = 0.35;
+const SHADOW_SPAN = 11;
+const SHADOW_SNAP = 0.5;
+// West of this line in the yard the upstairs flat is the nearer interior; east of it, home.
+const YARD_MIDLINE = -9.4;
+const ZED_INTERVAL = 0.55;
 const CRUMBS = ['#d9a05b', '#f6c945', '#b5533c', '#fffaf0'];
 const STARS = ['#ffd166', '#fffaf0', '#ff9f1c'];
 const HEARTS = ['#ff5d8f', '#ff8fab', '#ffd166'];
+const DREAMS = ['#9ad1ff', '#fffaf0', '#c9b6ff'];
+const SAMPLE_SIZE = 64;
 
 // Quality steps tried in order when the frame rate stays low: [pixel-ratio cap, shadows].
 const QUALITY_STEPS = [
@@ -30,22 +39,22 @@ const FPS_SAMPLE_SECONDS = 1.5;
 const WARM_UP_MS = 2500;
 
 function addLights(scene, lowQuality) {
-  scene.add(new THREE.HemisphereLight('#fff6e6', '#a48b6f', 1.5));
+  const ambient = new THREE.HemisphereLight('#fff6e6', '#a48b6f', 1.5);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight('#fff0d2', 1.7);
-  sun.position.set(5, 9, 3.5);
   sun.castShadow = true;
   const size = lowQuality ? 1024 : 2048;
   sun.shadow.mapSize.set(size, size);
-  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 7, bottom: -7, near: 1, far: 20 });
+  Object.assign(sun.shadow.camera, { left: -SHADOW_SPAN, right: SHADOW_SPAN, top: SHADOW_SPAN, bottom: -SHADOW_SPAN, near: 1, far: 40 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.02;
-  scene.add(sun);
-  scene.userData.sun = sun;
-  for (const [x, y, z, color] of LAMPS) {
-    const lamp = new THREE.PointLight(color, 2.2, 6, 1.6);
-    lamp.position.set(x, y, z);
+  scene.add(sun, sun.target);
+  const pool = [...Array(LAMP_POOL)].map(() => {
+    const lamp = new THREE.PointLight('#ffd9a0', 0, LAMP_RANGE, 1.6);
     scene.add(lamp);
-  }
+    return lamp;
+  });
+  return { ambient, sun, pool, refresh: 0 };
 }
 
 /** Owns the Three.js renderer, scene and first-person camera. */
@@ -59,12 +68,16 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#bfe6ff');
-  const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.03, 60);
+  const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.03, 260);
   camera.rotation.order = 'YXZ';
-  scene.add(buildFlat());
-  addLights(scene, lowQuality);
+  const world = buildFlat();
+  scene.add(world.group);
+  const sky = createSky(scene);
+  const lights = addLights(scene, lowQuality);
   const actors = createActors(scene);
+  const props = createProps(scene);
   const effects = createEffects(scene);
+  let zedTimer = 0;
 
   const rig = { y: 0, bob: 0, bobAmount: 0, shake: 0, dip: 0, dipVelocity: 0, fovKick: 0, baseFov: BASE_FOV };
   const quality = {
@@ -78,7 +91,7 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     const width = canvas.clientWidth || window.innerWidth;
     const height = canvas.clientHeight || window.innerHeight;
     const [ratioCap, shadows] = QUALITY_STEPS[quality.step];
-    scene.userData.sun.castShadow = shadows;
+    lights.sun.castShadow = shadows;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratioCap));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
@@ -112,9 +125,51 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     resize();
   }
 
+  /** Draws only the interiors the cat could possibly see from where it is. */
+  function showZones(x) {
+    const zone = zoneAt(x);
+    const nearHome = zone === 'home' || (zone === 'yard' && x > YARD_MIDLINE);
+    world.zones.home.visible = nearHome;
+    world.zones.upper.visible = !nearHome;
+  }
+
+  /** Moves the day along and keeps the sun, its shadow and the lamp pool centred on the cat. */
+  function updateLighting(focus, progress, dt) {
+    const mood = sky.update(progress, dt, camera.position);
+    renderer.toneMappingExposure = mood.exposure;
+    lights.ambient.intensity = mood.ambient;
+    lights.sun.color.copy(mood.sun);
+    lights.sun.intensity = mood.sunPower;
+    // Snapping the shadow's centre to a grid stops its edges crawling as the cat walks.
+    const cx = Math.round(focus.x / SHADOW_SNAP) * SHADOW_SNAP;
+    const cz = Math.round(focus.z / SHADOW_SNAP) * SHADOW_SNAP;
+    const cy = Math.round(focus.y);
+    lights.sun.target.position.set(cx, cy, cz);
+    lights.sun.position.set(cx + 5, cy + mood.height + 2, cz + 3.5);
+    for (const beam of world.sunbeams) {
+      const [patch, shaft] = beam.userData.materials;
+      patch.opacity = 0.26 * mood.glow;
+      shaft.opacity = 0.09 * mood.glow;
+    }
+    lights.refresh -= dt;
+    if (lights.refresh > 0 && dt > 0) return;
+    lights.refresh = LAMP_REFRESH;
+    const nearest = lamps
+      .map((lamp) => ({ lamp, distance: Math.hypot(lamp[0] - focus.x, lamp[1] - focus.y, lamp[2] - focus.z) }))
+      .sort((a, b) => a.distance - b.distance);
+    lights.pool.forEach((light, i) => {
+      const [x, y, z, color] = nearest[i].lamp;
+      light.position.set(x, y, z);
+      light.color.set(color);
+      light.intensity = mood.lamps;
+    });
+  }
+
   function reset(game) {
     actors.reset(game);
+    props.reset(game);
     effects.clear();
+    zedTimer = 0;
     Object.assign(rig, { y: game.player.y, bob: 0, bobAmount: 0, shake: 0, dip: 0, dipVelocity: 0, fovKick: 0 });
   }
 
@@ -125,8 +180,10 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     const moving = player.onGround && speed > 0.3;
     rig.bobAmount += ((moving ? Math.min(1, speed / PLAYER.walkSpeed) : 0) - rig.bobAmount) * Math.min(1, 10 * dt);
     rig.bob += speed * dt * 3.4;
-    rig.dipVelocity += (-180 * rig.dip - 16 * rig.dipVelocity) * dt;
-    rig.dip += rig.dipVelocity * dt;
+    // The landing spring blows up if stepped further than about 80 ms at once, which a slow phone can do.
+    const springStep = Math.min(dt, MAX_SPRING_STEP);
+    rig.dipVelocity += (-180 * rig.dip - 16 * rig.dipVelocity) * springStep;
+    rig.dip += rig.dipVelocity * springStep;
     rig.shake = Math.max(0, rig.shake - dt * 2.4);
     rig.fovKick += ((player.pounceTimer > 0 ? 9 : 0) - rig.fovKick) * Math.min(1, 9 * dt);
   }
@@ -160,10 +217,42 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     time += step;
     updateRig(game.player, step);
     placeCamera(game.player);
+    showZones(game.player.x);
+    updateLighting(game.player, game.elapsed / game.duration, step);
     actors.sync(game, time, step);
+    props.sync(game, time, step);
+    dream(game, step);
     effects.update(step);
     renderer.render(scene, camera);
     monitorFrameRate();
+  }
+
+  /** A sleeping cat drifts a slow stream of Zs. */
+  function dream(game, dt) {
+    if (!game.naps.active) {
+      zedTimer = 0;
+      return;
+    }
+    zedTimer -= dt;
+    if (zedTimer > 0) return;
+    zedTimer = ZED_INTERVAL;
+    const { x, y, z, yaw } = game.player;
+    effects.burst(x - Math.sin(yaw) * 0.25, y + 0.3, z - Math.cos(yaw) * 0.25, { glyph: 'zed', colors: DREAMS, count: 1, speed: 0.12, lift: 0.35, gravity: -0.15, life: 1.3, size: 0.09 });
+  }
+
+  /** Renders a frame and counts the distinct colours in it. Used by browser tests to prove the scene drew. */
+  function sampleColours(game) {
+    render(game, 0, false);
+    const probe = document.createElement('canvas');
+    probe.width = SAMPLE_SIZE;
+    probe.height = SAMPLE_SIZE;
+    const context = probe.getContext('2d');
+    // Same task as the render call, so the drawing buffer has not been handed to the compositor yet.
+    context.drawImage(canvas, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+    const { data } = context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+    const colours = new Set();
+    for (let i = 0; i < data.length; i += 4) colours.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+    return colours.size;
   }
 
   /** Slow fly-around used behind the title screen. */
@@ -172,7 +261,10 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     const angle = time * 0.12;
     camera.position.set(-3 + Math.cos(angle) * 1.6, 1.25, 0.2 + Math.sin(angle) * 1.6);
     camera.rotation.set(-0.32, angle + Math.PI / 2 + 0.9, 0);
+    showZones(camera.position.x);
+    updateLighting(camera.position, 0.2, dt);
     actors.sync(game, time, dt);
+    props.sync(game, time, dt);
     effects.update(dt);
     renderer.render(scene, camera);
     monitorFrameRate();
@@ -225,6 +317,36 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     },
     rivalEnter: () => actors.rattleFlap(4),
     rivalGone: () => actors.rattleFlap(-5),
+    flapPass: ({ flap, direction }) => actors.rattleFlap(direction === 'west' ? -3 : 3, flap),
+    spotFound: ({ spot }) => {
+      effects.burst(spot.x, spot.y + 0.2, spot.z, { glyph: 'spark', colors: STARS, count: 7, speed: 0.6, lift: 1.1, gravity: 1.5, size: 0.07, life: 0.9 });
+    },
+    napDone: ({ spot, award }, game) => {
+      if (!award) return;
+      const { x, y, z } = spot ?? game.player;
+      effects.burst(x, y + 0.25, z, { glyph: 'heart', colors: HEARTS, count: 10, gravity: -0.5, lift: 0.7, life: 1.3, speed: 0.5, size: 0.08 });
+      effects.burst(x, y + 0.2, z, { glyph: 'star', colors: STARS, count: 8, speed: 1, size: 0.06 });
+    },
+    dotCaught: ({ x, y, z }) => {
+      effects.burst(x, y + 0.05, z, { glyph: 'star', colors: ['#ff3030', '#ffd166', '#fffaf0'], count: 12, size: 0.06 });
+    },
+    mugKnocked: ({ mug }) => {
+      effects.burst(mug.x + 0.5, mug.y - 0.85, mug.z, { glyph: 'dot', colors: [mug.hex, '#fffaf0'], count: 12, speed: 1.4, lift: 1.2, size: 0.035, life: 0.7 });
+      rig.shake = Math.max(rig.shake, 0.35);
+    },
+    mugWrong: () => props.wobbleMugs(),
+    melodyNote: ({ pad }, game) => {
+      props.flashPad(pad.index);
+      effects.burst(pad.x, game.puzzles.melody.y + 0.1, pad.z, { glyph: 'note', colors: [pad.hex], count: 2, speed: 0.2, lift: 0.9, gravity: -0.2, life: 0.9, size: 0.09 });
+    },
+    yarnReset: (_, game) => {
+      const { x, y, z } = game.puzzles.yarn;
+      effects.burst(x, y + 0.1, z, { glyph: 'puff', colors: ['#ff8fb8', '#fffaf0'], count: 6, lift: 0.4, gravity: 0.5, size: 0.08 });
+    },
+    puzzleSolved: (_, game) => {
+      const { x, y, z } = game.player;
+      effects.burst(x, y + 0.3, z, { glyph: 'star', colors: STARS, count: 26, speed: 2, lift: 2.6, size: 0.09, life: 1.1 });
+    },
   };
 
   /** Turns game events into particles and camera feedback. */
@@ -233,5 +355,5 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
   }
 
   resize();
-  return { render, renderMenu, handleEvents, reset, resize, camera, flapAngle: actors.flapAngle, qualityStep: () => quality.step };
+  return { render, renderMenu, handleEvents, reset, resize, camera, sampleColours, flapAngle: actors.flapAngle, qualityStep: () => quality.step };
 }

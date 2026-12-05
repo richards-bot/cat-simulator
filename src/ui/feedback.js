@@ -1,4 +1,21 @@
-import { RIVAL } from '../game/config.js';
+import { NAP, PUZZLE, RIVAL } from '../game/config.js';
+import { findEdibleFood } from '../game/game-state.js';
+import { currentSpot } from '../game/naps.js';
+import { mugInReach, mugOrder } from '../game/puzzles/mugs.js';
+
+const PUZZLE_TITLES = { dot: 'Red dot', mugs: 'Knock it off', melody: 'Meow-sic', yarn: 'Yarn' };
+const PUZZLE_TOASTS = {
+  dot: '🔴 The red dot slipped in through the upstairs cat flap and vanished. Follow it in and explore!',
+  mugs: '☕ Three mugs, three crashes, in exactly the order you were told not to. Purrfect.',
+  melody: '🎹 Note-perfect! The dance mat plays you a little fanfare.',
+  yarn: '🧶 Nothing but net: the yarn is back in the knitting basket.',
+};
+const ZONE_TOASTS = {
+  yard: '🌳 The back yard! The stairs along the far wall lead up to the neighbours\u2019 cat flap.',
+  upper: '🏠 The upstairs flat: more snacks, more mice, puzzles and odd places to sleep.',
+  home: '🏡 Home again.',
+};
+const orderText = (order) => order.map((mug) => `${mug.emoji} ${mug.color}`).join(' → ');
 
 const multiplierText = (award) => (award.multiplier > 1 ? ` ×${award.multiplier}` : '');
 
@@ -82,6 +99,80 @@ const DESCRIBERS = {
     vibrate: [40, 40, 40, 40, 120],
   }),
   tick: () => ({ sound: 'tick' }),
+  flapPass: () => ({ sound: 'flap', vibrate: 15 }),
+  zoneEnter: ({ zone, first, award }) => ({
+    popup: first ? `+${award.points} 🧭 New territory!` : undefined,
+    tone: 'good',
+    toast: first || zone === 'home' ? ZONE_TOASTS[zone] : undefined,
+    sound: zone === 'yard' ? 'birds' : first ? 'discover' : undefined,
+  }),
+  spotFound: ({ spot, award }) => ({
+    popup: `+${award.points} ${spot.emoji} Found: ${spot.name}`,
+    tone: 'good',
+    sound: 'discover',
+    vibrate: 20,
+  }),
+  napStart: () => ({ sound: 'snooze' }),
+  napInterrupted: () => ({ popup: 'Nap cut short', tone: 'bad' }),
+  napDone: ({ spot, repeat, award, count, total }) => {
+    if (award) {
+      return {
+        popup: `+${award.points} 💤 Napped: ${spot.name}`,
+        tone: 'good',
+        toast: `💤 ${count} of ${total} nap spots slept in.`,
+        sound: 'purr',
+        vibrate: [30, 40, 30],
+      };
+    }
+    return {
+      toast: repeat
+        ? `😴 Lovely — but you have already napped in the ${spot.name}. Find somewhere new.`
+        : '😴 A nice doze, but nothing special about this spot. Look for somewhere unusual.',
+    };
+  },
+  allNapped: ({ award }) => ({
+    popup: `+${award.points} 👑 Slept everywhere!`,
+    tone: 'good',
+    toast: '👑 Every nap spot slept in. Champion napper.',
+    sound: 'fanfare',
+  }),
+  dotCaught: ({ step, total, award, next }) => ({
+    popup: `+${award.points} 🔴 Got it! ${step}/${total}`,
+    tone: 'good',
+    toast: next ? `🔴 The dot skipped away — now it is ${next.where}.` : undefined,
+    sound: 'blip',
+    vibrate: 20,
+  }),
+  noteRead: ({ order }) => ({
+    toast: `📝 Note on the fridge: “Do NOT let the cat knock the mugs off — especially not ${orderText(order)}!”`,
+    sound: 'click',
+  }),
+  mugKnocked: ({ mug, progress, total, award }) => ({
+    popup: `${award ? `+${award.points} ` : ''}${mug.emoji} Crash! ${progress}/${total}`,
+    tone: 'good',
+    sound: 'smash',
+    vibrate: 30,
+  }),
+  mugWrong: ({ noteRead }) => ({
+    popup: '☕ Wrong mug!',
+    tone: 'bad',
+    toast: noteRead
+      ? '☕ The mugs wobble back into place. Check the order on the note.'
+      : '☕ The mugs wobble back into place. Is there a note about them somewhere in this kitchen?',
+    sound: 'buzz',
+  }),
+  melodyNote: ({ pad }) => ({ sound: `note${pad.index}` }),
+  melodyReady: () => ({ toast: '🎹 Your turn — step on the pads in the same order.' }),
+  melodyWrong: () => ({ popup: '🎹 Wrong pad!', tone: 'bad', toast: '🎹 Not quite. Watch the mat play it again…', sound: 'buzz' }),
+  yarnReset: () => ({ toast: '🧶 The yarn rolled back out into the open.', sound: 'click' }),
+  puzzleSolved: ({ id, award, count, total }) => ({
+    popup: `+${award.points} 🧩 ${PUZZLE_TITLES[id]} solved! ${count}/${total}`,
+    tone: 'good',
+    toast: PUZZLE_TOASTS[id],
+    sound: 'fanfare',
+    vibrate: [40, 40, 80],
+  }),
+  allPuzzles: ({ award }) => ({ popup: `+${award.points} 🧠 Every puzzle solved!`, tone: 'good' }),
 };
 
 export function describeEvent(event) {
@@ -102,6 +193,79 @@ const OUTCOME_LINES = {
   fighting: () => `The humans walked in on you and ${RIVAL.name} mid-scrap. Awkward.`,
   none: () => `${RIVAL.name} never got his answer — next time, meet him at the cat flap.`,
 };
+
+/**
+ * What the action control would do right now, for the on-screen prompt and the touch buttons:
+ * { kind: 'eat' | 'bat' | 'napping' | 'nap' | 'pounce', target, seconds }.
+ */
+export function actionContext(game) {
+  if (game.naps.active) return { kind: 'napping', seconds: Math.max(0, game.naps.active.timer) };
+  const food = findEdibleFood(game);
+  if (food) return { kind: 'eat', target: food.name.toLowerCase() };
+  const mug = mugInReach(game.puzzles.mugs, game.player);
+  if (mug) return { kind: 'bat', target: `${mug.color} mug` };
+  const spot = currentSpot(game);
+  if (spot && !spot.napped) return { kind: 'nap', target: spot.name };
+  return { kind: 'pounce' };
+}
+
+/** The line shown for an action context. `touch` picks the wording for buttons rather than keys. */
+export function promptText(context, touch) {
+  if (context.kind === 'eat') return touch ? `Tap 🍽️ to eat the ${context.target}` : `Press E to eat the ${context.target}`;
+  if (context.kind === 'bat') return touch ? `Tap 🐾 to bat the ${context.target}` : `Press E to bat the ${context.target}`;
+  if (context.kind === 'nap') return touch ? `Tap 💤 to nap in the ${context.target}` : `Press Q to nap in the ${context.target}`;
+  if (context.kind === 'napping') return `💤 Napping… ${Math.ceil(context.seconds)}`;
+  return '';
+}
+
+const sameStorey = (player, y) => Math.abs(player.y - y) < 1.6;
+const within = (player, point, radius) => Math.hypot(player.x - point.x, player.z - point.z) < radius;
+
+/**
+ * The puzzle the cat is at, described for the HUD: { text, target } where `target` (if set) is
+ * a point for the compass arrow. Falls back to the red dot, which is always worth chasing.
+ */
+export function questHint(game) {
+  const { player, puzzles } = game;
+  const { dot, mugs, melody, yarn } = puzzles;
+  if (!melody.solved && sameStorey(player, melody.y) && within(player, melody, PUZZLE.melody.nearRadius)) {
+    if (melody.phase === 'input') {
+      const dots = '●'.repeat(melody.progress) + '○'.repeat(melody.sequence.length - melody.progress);
+      return { text: `🎹 Copy the tune ${dots}` };
+    }
+    return { text: '🎹 Watch the mat…' };
+  }
+  if (!mugs.solved && sameStorey(player, mugs.note.y + 0.5) && within(player, mugs.mugs[1], 2.6)) {
+    return { text: mugs.noteRead ? `☕ Knock off ${orderText(mugOrder(mugs))} · ${mugs.progress}/${mugs.mugs.length}` : '☕ Mugs… and a note on the fridge' };
+  }
+  const { bounds } = yarn;
+  const inRoom = player.x > bounds.x0 && player.x < bounds.x1 && player.z > bounds.z0 && player.z < bounds.z1;
+  if (!yarn.solved && inRoom && sameStorey(player, yarn.y)) return { text: '🧶 Roll the yarn into the basket', target: yarn };
+  if (!dot.solved) {
+    const distance = Math.max(1, Math.round(Math.hypot(dot.x - player.x, dot.z - player.z, dot.y - player.y)));
+    const rise = dot.y - player.y;
+    return { text: `🔴 Red dot · ${distance} m${rise > 1 ? ' ⬆ upstairs' : rise < -1 ? ' ⬇ downstairs' : ''}`, target: dot };
+  }
+  return null;
+}
+
+/** Lines for the pause screen: where things stand and what is left to look for. */
+export function describeProgress(game) {
+  const { dot, mugs, melody, yarn } = game.puzzles;
+  const lines = [];
+  if (!dot.solved) lines.push(`🔴 Red dot: pounce on it — it is ${dot.trail[dot.index].where}.`);
+  if (!mugs.solved) lines.push(mugs.noteRead ? `☕ Mugs: knock them off in the order ${orderText(mugOrder(mugs))}.` : '☕ Mugs: upstairs kitchen worktop. Read the note on the fridge first.');
+  if (!melody.solved) lines.push('🎹 Dance mat: upstairs, in the big bedroom at the end of the hallway.');
+  if (!yarn.solved) lines.push('🧶 Yarn: upstairs living room. Roll it into the knitting basket.');
+  const waiting = game.naps.spots.filter((spot) => spot.found && !spot.napped).map((spot) => spot.name);
+  if (waiting.length) lines.push(`💤 Found but not slept in: ${waiting.join(', ')}.`);
+  const hidden = game.naps.spots.filter((spot) => !spot.found).length;
+  if (hidden) lines.push(`✦ ${hidden} nap ${hidden === 1 ? 'spot' : 'spots'} still to find — watch for a twinkle. Each pays once to find (+${NAP.findPoints}) and once to nap in.`);
+  return {
+    heading: `🧩 ${game.stats.puzzlesSolved}/4 puzzles · 💤 ${game.stats.napsTaken}/${game.naps.spots.length} naps`,
+    lines,
+  };
+}
 
 /** Text for the end-of-round screen. */
 export function describeSummary(summary) {

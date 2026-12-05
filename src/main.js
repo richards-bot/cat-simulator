@@ -51,6 +51,7 @@ function boot() {
       knob: byId('joystick-knob'),
       jumpButton: byId('btn-jump'),
       actionButton: byId('btn-action'),
+      napButton: byId('btn-nap'),
     },
     { onLockLost: () => pause(), onTouchUsed: () => setTouchMode(true) },
   );
@@ -93,7 +94,9 @@ function boot() {
   }
 
   function pause() {
-    if (appState === 'playing') setState('paused');
+    if (appState !== 'playing') return;
+    screens.showProgress(game);
+    setState('paused');
   }
 
   function resume() {
@@ -144,7 +147,7 @@ function boot() {
       react(updateGame(game, input, firstStep));
       // One-shot buttons were consumed by the first step; state may also have changed (pause, choice).
       if (dt > MAX_STEP && appState === 'playing') {
-        react(updateGame(game, { ...input, jump: false, action: false }, dt - MAX_STEP));
+        react(updateGame(game, { ...input, jump: false, action: false, nap: false }, dt - MAX_STEP));
       }
       view.render(game, dt);
       hud.update(game, dt);
@@ -208,6 +211,10 @@ function boot() {
     get qualityStep() {
       return view.qualityStep();
     },
+    /** Angle of a cat flap's swinging panel: 'home' or 'upper'. */
+    flapAngleOf: (id) => view.flapAngle(id),
+    /** Draws a frame and counts its distinct colours in the same task, so the read cannot race the compositor. */
+    sampleColours: () => view.sampleColours(game),
     teleport(x, y, z, yaw = game.player.yaw, pitch = 0) {
       Object.assign(game.player, { x, y, z, vx: 0, vy: 0, vz: 0, dashX: 0, dashZ: 0 });
       controls.setView(yaw, pitch);

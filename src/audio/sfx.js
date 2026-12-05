@@ -104,6 +104,27 @@ export function createSfx({ muted = false } = {}) {
     lose: () => notes([440, 392, 330, 262], 0.16, { type: 'triangle', duration: 0.3, volume: 0.2 }),
     tick: () => tone({ type: 'square', from: 1000, duration: 0.04, volume: 0.1 }),
     click: () => tone({ type: 'triangle', from: 700, to: 900, duration: 0.05, volume: 0.15 }),
+    discover: () => notes([784, 1047, 1568], 0.07, { type: 'sine', duration: 0.22, volume: 0.16 }),
+    snooze: () => {
+      for (let i = 0; i < 28; i += 1) tone({ type: 'sawtooth', from: 52, to: 46, duration: 0.05, volume: 0.14, delay: i * 0.085 });
+    },
+    blip: () => {
+      tone({ type: 'square', from: 1400, to: 2100, duration: 0.06, volume: 0.14 });
+      tone({ type: 'triangle', from: 1047, to: 1568, duration: 0.14, volume: 0.18, delay: 0.06 });
+    },
+    smash: () => {
+      noise({ filter: 'highpass', frequency: 2600, duration: 0.22, volume: 0.4 });
+      [0, 0.05, 0.11].forEach((delay, i) => tone({ type: 'triangle', from: 2400 - i * 500, to: 1200, duration: 0.08, volume: 0.16, delay: 0.12 + delay }));
+    },
+    buzz: () => tone({ type: 'sawtooth', from: 150, to: 95, duration: 0.3, volume: 0.22 }),
+    birds: () => {
+      [0, 0.16, 0.5, 0.62].forEach((delay, i) => tone({ from: 2600 + (i % 2) * 500, to: 3400 - (i % 2) * 400, duration: 0.09, volume: 0.07, delay }));
+    },
+    // The dance mat's four pads: C, E, G and the C above.
+    note0: () => tone({ type: 'triangle', from: 523, duration: 0.35, volume: 0.24 }),
+    note1: () => tone({ type: 'triangle', from: 659, duration: 0.35, volume: 0.24 }),
+    note2: () => tone({ type: 'triangle', from: 784, duration: 0.35, volume: 0.24 }),
+    note3: () => tone({ type: 'triangle', from: 1047, duration: 0.35, volume: 0.24 }),
   };
 
   return {

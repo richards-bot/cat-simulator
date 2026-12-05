@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 
-import { FLAP } from '../game/config.js';
 import { materialFor } from './materials.js';
 import { createGlyphTexture, createLabelTexture } from './textures.js';
 
@@ -198,13 +197,30 @@ const FOOD_BUILDERS = {
   },
 };
 
+/** Snacks without a bespoke model: a plate with a blob of the right colour on it. */
+const SIMPLE_FOODS = {
+  butter: { color: '#f6e27a', plate: '#fffaf0', scale: [1.4, 0.6, 0.9] },
+  prawn: { color: '#f58f7c', plate: '#6c8ebf', scale: [1.5, 0.7, 0.8] },
+  crisps: { color: '#e0a458', plate: '#d1495b', scale: [1.2, 0.5, 1.2] },
+  bacon: { color: '#b5533c', plate: '#fffaf0', scale: [1.6, 0.35, 0.8] },
+  pizza: { color: '#f2b84b', plate: '#c9a36b', scale: [1.5, 0.3, 1.5] },
+  ham: { color: '#e8829a', plate: '#fffaf0', scale: [1.3, 0.8, 1.0] },
+};
+
+function simpleFood({ color, plate: plateColor, scale }) {
+  const blob = mesh(sphere(0.055), materialFor(color), 0, 0.045, 0);
+  blob.scale.set(...scale);
+  const garnish = mesh(sphere(0.018), materialFor('#fffaf0'), 0.03, 0.07, 0.02);
+  return [plate(0.12, plateColor), blob, garnish];
+}
+
 let sparkleTexture = null;
 
 /** Food model with a pulsing ground ring and floating sparkle so it can be spotted from afar. */
 export function createFoodModel(food) {
   const group = new THREE.Group();
   const item = new THREE.Group();
-  item.add(...FOOD_BUILDERS[food.id]());
+  item.add(...(FOOD_BUILDERS[food.id]?.() ?? simpleFood(SIMPLE_FOODS[food.id])));
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.17, 0.2, 28),
     new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.8, side: THREE.DoubleSide }),
@@ -222,13 +238,13 @@ export function createFoodModel(food) {
   return { group, item, ring, sparkle };
 }
 
-/** The swinging cat-flap door, hinged along its top edge. */
-export function createFlapModel() {
+/** A swinging cat-flap door, hinged along its top edge. flap: { x, z, y0, y1, width }. */
+export function createFlapModel(flap) {
   const hinge = new THREE.Group();
-  const height = FLAP.y1 - FLAP.y0;
-  hinge.position.set(FLAP.x + 0.035, FLAP.y1, FLAP.z);
+  const height = flap.y1 - flap.y0;
+  hinge.position.set(flap.x, flap.y1, flap.z);
   const panel = new THREE.Mesh(
-    new THREE.BoxGeometry(0.012, height, FLAP.width),
+    new THREE.BoxGeometry(0.012, height, flap.width),
     new THREE.MeshStandardMaterial({ color: '#8fd3d6', transparent: true, opacity: 0.72, roughness: 0.2 }),
   );
   panel.position.y = -height / 2;

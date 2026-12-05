@@ -1,13 +1,17 @@
 import { RIVAL, ROUND } from '../game/config.js';
-import { findEdibleFood } from '../game/game-state.js';
 import { comboMultiplier } from '../game/scoring.js';
-import { formatTime, nearestScent, relativeBearing } from './feedback.js';
+import { actionContext, formatTime, nearestScent, promptText, questHint, relativeBearing } from './feedback.js';
 
 const TOAST_LIFE = 3.6;
 const MAX_TOASTS = 2;
 const MAX_POPUPS = 4;
 const LEVEL_HINT = { up: ' ⬆ up high', down: ' ⬇ below', level: '' };
 const RIVAL_TRACKED_STATES = new Set(['entering', 'waiting', 'choice', 'fight', 'friend']);
+const ACTION_BUTTON = {
+  eat: { label: 'Eat', icon: '🍽️' },
+  bat: { label: 'Bat', icon: '🐾' },
+  pounce: { label: 'Pounce', icon: '🐾' },
+};
 
 const byId = (id) => document.getElementById(id);
 
@@ -38,6 +42,13 @@ export function createHud() {
     timerPanel: byId('timer-panel'),
     food: byId('food-count'),
     mice: byId('mouse-count'),
+    puzzles: byId('puzzle-count'),
+    naps: byId('nap-count'),
+    quest: byId('quest'),
+    questArrow: byId('quest-arrow'),
+    questLabel: byId('quest-label'),
+    hud: byId('hud'),
+    napButton: byId('btn-nap'),
     combo: byId('combo'),
     boost: byId('boost'),
     friend: byId('friend'),
@@ -85,6 +96,21 @@ export function createHud() {
     mice: cached((text) => {
       el.mice.textContent = text;
     }),
+    puzzles: cached((text) => {
+      el.puzzles.textContent = text;
+    }),
+    naps: cached((text) => {
+      el.naps.textContent = text;
+    }),
+    questLabel: cached((text) => {
+      el.quest.hidden = !text;
+      el.questLabel.textContent = text;
+    }),
+    questArrow: cached((visible) => {
+      el.questArrow.hidden = !visible;
+    }),
+    napping: cached((napping) => el.hud.classList.toggle('is-napping', napping)),
+    napReady: cached((ready) => el.napButton.classList.toggle('is-ready', ready)),
     combo: cached((text) => {
       el.combo.hidden = !text;
       el.combo.textContent = text;
@@ -115,11 +141,12 @@ export function createHud() {
       el.prompt.hidden = !text;
       el.prompt.textContent = text;
     }),
-    action: cached((eating) => {
-      el.actionButton.classList.toggle('is-eat', eating);
-      el.actionButton.setAttribute('aria-label', eating ? 'Eat' : 'Pounce');
-      el.actionIcon.textContent = eating ? '🍽️' : '🐾';
-      el.actionText.textContent = eating ? 'Eat' : 'Pounce';
+    action: cached((kind) => {
+      const { label, icon } = ACTION_BUTTON[kind];
+      el.actionButton.classList.toggle('is-eat', kind !== 'pounce');
+      el.actionButton.setAttribute('aria-label', label);
+      el.actionIcon.textContent = icon;
+      el.actionText.textContent = label;
     }),
     airborne: cached((airborne) => el.paws.classList.toggle('is-airborne', airborne)),
   };
@@ -136,6 +163,8 @@ export function createHud() {
     set.urgent(game.remaining <= ROUND.warningTime);
     set.food(`${game.stats.foodsEaten}/${game.foods.length}`);
     set.mice(String(game.stats.miceCaught));
+    set.puzzles(`${game.stats.puzzlesSolved}/4`);
+    set.naps(`${game.stats.napsTaken}/${game.naps.spots.length}`);
     set.combo(score.combo >= 1 ? `🔥 Next ×${comboMultiplier(score.combo + 1)}` : '');
     set.boost(game.boost > 0 ? `👑 Double points ${Math.ceil(game.boost)}s` : '');
     set.friend(game.rival.state === 'friend');
@@ -159,6 +188,11 @@ export function createHud() {
     } else {
       set.rivalLabel('');
     }
+    // The quest line names the puzzle the cat is standing at, or else points at the red dot.
+    const quest = rival.state === 'fight' ? null : questHint(game);
+    set.questLabel(quest ? quest.text : '');
+    set.questArrow(Boolean(quest?.target));
+    if (quest?.target) el.questArrow.style.transform = arrowTurn(relativeBearing(player, quest.target));
     const fighting = rival.state === 'fight';
     set.fightVisible(fighting);
     if (fighting) {
@@ -168,10 +202,11 @@ export function createHud() {
   }
 
   function updateAction(game) {
-    const food = findEdibleFood(game);
-    set.action(Boolean(food));
-    if (!food) set.prompt('');
-    else set.prompt(touchMode ? `Tap 🍽️ to eat the ${food.name.toLowerCase()}` : `Press E to eat the ${food.name.toLowerCase()}`);
+    const context = actionContext(game);
+    set.action(ACTION_BUTTON[context.kind] ? context.kind : 'pounce');
+    set.prompt(promptText(context, touchMode));
+    set.napping(context.kind === 'napping');
+    set.napReady(context.kind === 'nap');
   }
 
   function updatePaws(game, dt) {
@@ -225,6 +260,7 @@ export function createHud() {
       el.popups.replaceChildren();
       el.toasts.replaceChildren();
       el.paws.classList.remove('is-swiping', 'is-munching');
+      set.napping(false);
     },
   };
 }

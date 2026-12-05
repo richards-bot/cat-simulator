@@ -5,11 +5,11 @@ const MAX_PITCH = 1.45;
 
 /**
  * Merges desktop and touch input into one per-frame snapshot:
- * { moveX, moveZ, yaw, pitch, sprint, jump, action }.
+ * { moveX, moveZ, yaw, pitch, sprint, jump, action, nap }.
  * handlers: { onLockLost, onTouchUsed }.
  */
 export function createControls(elements, handlers) {
-  const state = { yaw: 0, pitch: 0, jump: false, action: false, active: false };
+  const state = { yaw: 0, pitch: 0, jump: false, action: false, nap: false, active: false };
   const look = {
     turn(dYaw, dPitch) {
       state.yaw += dYaw;
@@ -22,6 +22,9 @@ export function createControls(elements, handlers) {
     },
     action: () => {
       state.action = true;
+    },
+    nap: () => {
+      state.nap = true;
     },
     lockLost: () => handlers.onLockLost(),
   };
@@ -44,9 +47,11 @@ export function createControls(elements, handlers) {
         pitch: state.pitch,
         jump: state.jump,
         action: state.action,
+        nap: state.nap,
       };
       state.jump = false;
       state.action = false;
+      state.nap = false;
       return snapshot;
     },
     setView(yaw, pitch) {
@@ -57,6 +62,7 @@ export function createControls(elements, handlers) {
       state.active = active;
       state.jump = false;
       state.action = false;
+      state.nap = false;
       if (!active) {
         desktop.release();
         touch.release();

@@ -89,8 +89,54 @@ The round SHALL have a time limit and a target score shown on screen. Quick succ
 - WHEN the player chooses Play again
 - THEN a fresh round starts with score zero and all food restored
 
+### Requirement: A connected world
+The home flat, a yard and an upstairs flat SHALL form one walkable space. The cat SHALL pass through each cat flap in both directions by walking at it, climb and descend stairs on foot, and be stopped by walls, fences and the closed front door. Layout assumptions: `docs/DECISIONS.md` ADR-008.
+
+#### Scenario: Upstairs and back
+- GIVEN the cat is in the home living room
+- WHEN the player walks out of the cat flap, up the outside stairs and through the neighbours' flap, then retraces the route
+- THEN the cat is upstairs and then home again, each flap has swung, and no teleport was involved
+
+#### Scenario: First visit pays once
+- WHEN the cat enters the yard or the upstairs flat for the first time
+- THEN it scores an exploration bonus, and later visits score nothing
+
+#### Scenario: Closed front door
+- GIVEN the cat has walked down the inside stairs
+- WHEN it pushes at the front door
+- THEN it stays inside
+
+### Requirement: Puzzles
+The world SHALL contain four puzzles (red dot, mugs, dance mat, yarn), each solvable through ordinary movement and the action control, each giving feedback at every step, and each paying its reward once.
+
+#### Scenario: Wrong mug
+- GIVEN three mugs and a note that gives their order
+- WHEN the cat bats a mug out of order
+- THEN the mugs reset, the player is told why, and points already paid for a mug are not paid again
+
+#### Scenario: Copy the tune
+- GIVEN the dance mat has played its four notes
+- WHEN the cat steps on the pads in that order
+- THEN the puzzle is solved; a wrong step replays the tune instead
+
+#### Scenario: Yarn cannot be lost
+- WHEN the ball comes to rest where the cat cannot get behind it
+- THEN it rolls back into the open
+
+### Requirement: Nap spots
+The world SHALL contain unusual nap spots. Finding a spot and sleeping in it SHALL each score once per spot per round.
+
+#### Scenario: No farming
+- GIVEN the cat has napped in the cardboard box
+- WHEN it naps there again
+- THEN the nap happens, the player is told it has been done, and no points are awarded
+
+#### Scenario: Interrupted
+- WHEN the player moves during a nap
+- THEN the nap ends without a score and can be tried again
+
 ### Requirement: Controls
-The game SHALL be playable with keyboard and mouse, with keyboard alone, and with touch. On touch, moving and looking SHALL work at the same time.
+The game SHALL be playable with keyboard and mouse, with keyboard alone, and with touch, including napping (`Q` or the nap button) and batting. On touch, moving and looking SHALL work at the same time.
 
 #### Scenario: Two thumbs
 - GIVEN one finger holds the joystick

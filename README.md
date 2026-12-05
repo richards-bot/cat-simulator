@@ -26,20 +26,50 @@ npm run preview    # serves dist/ locally (default http://localhost:4173)
 
 ## How to play
 
-**Objective:** score **300 points** before the 3½-minute clock runs out. The round then ends with a rank, your stats and a **Play again** button. Your best score is remembered in the browser.
+**Objective:** score **600 points** before the 8-minute clock runs out. Snacks, mice, puzzles, naps and exploring all count, so there is more than one way to get there. The round then ends with a rank, your stats and a **Play again** button. Your best score is remembered in the browser.
 
 | Do this | Points |
 | --- | --- |
-| Eat a snack (ten in the flat; the best ones are up high) | 10 – 50 each |
+| Eat a snack (ten at home, six upstairs; the best ones are up high) | 10 – 50 each |
 | Pounce on a mouse | 25 |
 | Pounce on a mouse from on top of furniture (ambush) | 35 |
 | Chain catches and snacks within 6 seconds (combo) | up to ×2 |
+| Set paw somewhere new (the yard, the upstairs flat) | 15 each, once |
+| Solve a puzzle (four of them) | 90 – 100 each, +100 for all four |
+| Find an unusual nap spot | 5 each, once |
+| Nap in it | 15 – 30 each, once; +100 for all thirteen |
 
 The dark pill under the clock is your nose: it points at the nearest snack and tells you if it is above or below you. Mice cannot see a cat that is perched well above them, and they freeze for a beat before running.
 
+The purple pill under it is the puzzle line: it points at the red dot, or names the puzzle you are standing at. The pause screen keeps a notebook of what is solved, which nap spots you have found, and how many are left.
+
+### The wider world
+
+The cat flap in the back door is yours as well as Biscuit's. Walk at it and it swings open.
+
+- **The yard** — grass, a tree, bins, a flower planter, and an outside staircase along the far wall.
+- **The upstairs flat** — up those stairs and in through the neighbours' cat flap. A galley kitchen with a sink and window is on your left as you come in; the hallway runs straight ahead. The open door on the right is the living room (L-shaped sofa on the left, bookshelf and TV ahead, dining table and French windows round to the left). Two doors on the left lead to the bathroom and to a messy bedroom (computer table, window, single bed, world map). The big messy bedroom with the cabin bed is at the end of the corridor, and opposite the second bedroom the stairs go down to a front door that stays shut.
+
+You walk there and back: there are no loading screens and no teleports. Two more mice live upstairs. Biscuit stays in the home flat; if you are out when he calls, he waits for you by the flap.
+
+### Puzzles
+
+| Puzzle | Where | How |
+| --- | --- | --- |
+| 🔴 Red dot | Starts by the coffee table | Pounce on it. It skips away five times and leads you out of the flap and up the stairs |
+| ☕ Knock it off | Upstairs kitchen worktop | Three mugs must go over the edge in the right order. The note on the fridge says which. A wrong mug puts them all back |
+| 🎹 Meow-sic | Dance mat in the big bedroom | The mat plays four notes. Step on the pads in the same order. A wrong step and it plays again |
+| 🧶 Yarn | Upstairs living room | Walk or pounce into the ball to roll it into the knitting basket. If it gets stuck in a corner it rolls back out |
+
+No puzzle can be lost or made unsolvable, and none pays twice.
+
+### Naps
+
+Thirteen unusual places are worth sleeping in — a cardboard box, the top of the fridge, a sink, someone's keyboard… A spot twinkles faintly until you find it. Stand in it and press `Q` (or the 💤 button): stay still for two and a half seconds and it scores. Each spot pays once to find and once to nap in; napping there again, or on any ordinary bit of floor, is free but worth nothing. Moving cuts a nap short.
+
 ### The cat flap
 
-About 40 seconds in, **Biscuit** comes through the cat flap in the front door. When you meet him the game pauses and you must choose:
+About 45 seconds in, **Biscuit** comes through the cat flap in the back door. When you meet him the game pauses and you must choose:
 
 | | 💛 Befriend | ⚔️ Fight |
 | --- | --- | --- |
@@ -55,7 +85,8 @@ About 40 seconds in, **Biscuit** comes through the cat flap in the front door. W
 | Look | Mouse — click the view to capture it. Or `←` `→`, `PgUp` `PgDn` | Right thumb: drag anywhere |
 | Run | Hold `Shift` | Push the joystick all the way |
 | Jump | `Space` | **Jump** button |
-| Eat / pounce | `E`, `F`, `Enter` or left click | **Pounce** button (turns into **Eat** next to food) |
+| Eat / bat / pounce | `E`, `F`, `Enter` or left click | **Pounce** button (turns into **Eat** next to food, **Bat** next to a mug) |
+| Nap | `Q` or `Z` | 💤 button (glows at a nap spot) |
 | Pause | `P` or `Esc` | ⏸ button |
 | Sound on / off | `M` | 🔊 button |
 | Befriend / fight | `B` / `F`, or click | Tap |
@@ -68,8 +99,8 @@ Add these to the address for testing or slow machines, for example `/?time=60&ri
 
 | Option | Effect |
 | --- | --- |
-| `time=<seconds>` | Round length (default 210) |
-| `rival=<seconds>` | When Biscuit arrives (default 40) |
+| `time=<seconds>` | Round length (default 480) |
+| `rival=<seconds>` | When Biscuit arrives (default 45) |
 | `seed=<number>` | Fixed random seed, for a repeatable round |
 | `quality=low` | Start at the lowest graphics setting |
 
@@ -95,7 +126,9 @@ src/
   main.js             Boot, game loop, app states (menu / playing / paused / choice / over)
   game/               Pure game logic — no DOM, no Three.js, fully unit-tested
     config.js           Every tunable number
-    layout/             The flat as data: rooms, walls, furniture, food spots
+    layout/             The world as data: both flats, the yard, stairs, food, nap spots, puzzle props
+    naps.js             Nap spots: find once, sleep once
+    puzzles/            Red dot, mugs, dance mat, yarn
     physics.js          Player movement and collision against boxes
     nav.js              Floor grid and A* pathfinding for mice and Biscuit
     mice.js  rival.js   Mouse and rival-cat behaviour
@@ -125,6 +158,10 @@ The Playwright scenarios build with `VITE_TEST_HOOK=1`, exposing `window.__catSi
 - Not tested on physical phones or on Safari/Firefox — see `docs/SPEC.md` for what was verified and how.
 - Collision is box-based: round objects (plant pot, bin, lamp bases) have square footprints.
 - You walk through Biscuit and the mice rather than bumping into them.
+- Biscuit and his fight stay in the home flat. He does not follow you outside.
+- Walls do not cast shadows, so rooms are lit evenly; only furniture and the cat's surroundings near the player are shadowed.
+- The upstairs layout is one reading of a written description — the assumptions are listed in `docs/DECISIONS.md` (ADR-008).
+- In software rendering (as used by the automated browser tests) the first frame after pressing Play can take about a second.
 - No gamepad support, no saved games (only the best score), no audio files or music.
 
 ## About this repository

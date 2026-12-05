@@ -100,6 +100,87 @@ The renderer measures frame rate and steps down (lower pixel ratio, then no shad
 ### Consequences
 No settings menu is needed. A device that is only briefly slow stays at the lower quality until the page reloads.
 
+## ADR-006: One continuous world in three zones, with storeys
+
+**Date:** 2026-12-05 | **Status:** Accepted
+
+### Context
+The game grew from one flat to a home flat, a yard and an upstairs flat joined by cat flaps and stairs. The cat has to walk between them; mice and Biscuit navigate on a 2D floor grid.
+
+### Decision
+Everything shares one coordinate space and one list of box colliders, so the player's physics needs no notion of "level": cat flaps are real holes in walls, stairs are rows of low boxes climbed by the existing step-up rule (plus a small snap-down so walking downstairs stays grounded). `zoneAt(x)` names the zone (`home`, `yard`, `upper`) from the x coordinate alone, which is possible because the three sit side by side. Each storey that has mice gets its own navigation grid (`buildNavGrid(colliders, bounds)`), its own mouse holes and its own random stream, so adding the upstairs flat did not change how a seeded round plays out at home.
+
+### Options Considered
+1. **Separate scenes with a transition at each flap** — simpler culling, but it is a teleport, which the brief ruled out.
+2. **3D navigation mesh** — would let mice use stairs; far more code than two grids for no visible gain.
+
+### Consequences
+Biscuit and the fight stay in the home flat; if the player is elsewhere when he arrives he waits by the flap. Mice never change floor. Hidden colliders (`barrier`, ceiling slabs) stop the cat jumping over fences or onto a roof.
+
+## ADR-007: Per-zone drawing and a small pool of moving lights
+
+**Date:** 2026-12-05 | **Status:** Accepted
+
+### Context
+The world roughly tripled in size, and phones were already the limit. Three.js forward lighting costs every lit pixel once per light.
+
+### Decision
+Static geometry is merged into a handful of meshes per zone. The yard is always drawn; of the two flats only the one on the cat's side of the yard's midline is drawn. Twelve lamps exist as data, but only a pool of four point lights exists in the scene; a few times a second they move to the lamps nearest the cat. One shadow-casting sun follows the cat with a small, snapped shadow frustum. Sky, sun colour, ambient level and lamp strength are blended from three keyframes by how much of the round has gone (afternoon to golden evening). Sunbeams and the vignette are unlit quads and CSS, not lights.
+
+### Consequences
+Draw calls and light count stay roughly where they were for one flat. From the yard you can see into only the nearer flat's flap. Lights can pop when the pool reassigns; lamps are spaced so this happens behind walls.
+
+## ADR-008: Layout of the upstairs flat — assumptions
+
+**Date:** 2026-12-05 | **Status:** Accepted
+
+### Context
+The upstairs flat was specified in words, from the point of view of a cat coming in through the flap. Several positions were ambiguous.
+
+### Decision
+The flap is in the flat's east wall and the hallway runs west from it. "Left" and "right" are as seen walking in. The reading built is:
+
+| Described | Built as |
+| --- | --- |
+| Small galley kitchen with sink and window, to the left on entering | Open archway on the left (south) just inside the flap; worktops down both sides, sink on the east run under a window that looks out over the yard |
+| Hallway ahead, two doors on the left | First door: a bathroom (invented — the description names no room for it). Second door: the smaller bedroom |
+| Immediately open door on the right into the living room | Doorway on the right (north), opposite the kitchen arch |
+| L-shaped sofa to the left; bookshelf and TV ahead; table and French windows to the left | Sofa against the door wall, running west from the door then north; bookshelf and TV on the far (north) wall; dining table in the west half; French windows at the west end of the north wall, i.e. ahead-left |
+| At the end of the main corridor, stairs down to a closed front door | A stairwell on the right (north) at the corridor's west end, descending north to a ground-floor door that never opens |
+| Large messy bedroom at the corridor end, cabin bed to the left | Door in the corridor's end wall; cabin bed in the left (south-west) corner |
+| Opposite the stairs, a door to another messy bedroom: world map on the wall to the right, single bed on the right, window to the left, computer table on the wall left of the door | Door on the south side facing the stairwell. Entering (heading south): bed and map on the right-hand (west) wall, window in the far wall's left half, computer table against the door wall to the left of the door |
+
+Doors other than the front door are open doorways: a cat cannot work a handle. The outside staircase rises 3 m in 23 treads along the neighbours' wall, which makes the yard 4.2 m wide.
+
+### Consequences
+If the real flat differs, rooms are data in `src/game/layout/upper-*.js` and can be moved without touching game rules; `tests/unit/world.test.js` will say which doorways or spots stop being reachable.
+
+## ADR-009: Rewards that cannot be farmed
+
+**Date:** 2026-12-05 | **Status:** Accepted
+
+### Context
+Puzzles, naps and exploration add repeatable-looking actions to a score attack.
+
+### Decision
+Every such reward is tied to a flag on the thing itself: a zone's first visit, a nap spot's `found` and `napped`, each mug's `paid`, a puzzle's `solved`. Repeating the action still works and still gets feedback ("you have already napped here"), but awards nothing. Puzzles reset themselves rather than fail (mugs wobble back, the mat replays, the yarn rolls out of corners), so none can be lost. These awards do not feed the combo multiplier.
+
+### Consequences
+The maximum score is finite and the 600-point goal can be reached several ways. Tests assert the second attempt pays nothing for each reward type.
+
+## ADR-010: Browser scenarios act on game state, not on wall-clock time
+
+**Date:** 2026-12-05 | **Status:** Accepted
+
+### Context
+Two scenarios failed intermittently on hosted CI and never locally. "Jumps up onto furniture" held the forward key for a fixed 250 ms; when the runner simulated slower than real time the cat let go before reaching the sofa. The colour count read the WebGL canvas from a later animation frame and sometimes saw a cleared buffer (one colour).
+
+### Decision
+Scenarios hold keys until the game reports the outcome, and long walks are steered in a closed loop from the cat's reported position with real key, mouse and touch events. The colour check asks the game to draw and read back a frame in one task (`sampleColours` on the test hook). Retries stay at zero and no assertion was loosened.
+
+### Consequences
+A slow runner takes longer instead of failing. The fixes are verified locally only; hosted CI has not been run on this branch because nothing was pushed.
+
 ## Quick Reference
 
 | ADR | Title | Status | Date |
@@ -109,3 +190,8 @@ No settings menu is needed. A device that is only briefly slow stays at the lowe
 | 003 | Furniture as data, box collision, grid navigation | Accepted | 2026-12-05 |
 | 004 | Browser scenarios use new-headless Chromium and the lowest quality | Accepted | 2026-12-05 |
 | 005 | Automatic quality steps and simulation catch-up | Accepted | 2026-12-05 |
+| 006 | One continuous world in three zones, with storeys | Accepted | 2026-12-05 |
+| 007 | Per-zone drawing and a small pool of moving lights | Accepted | 2026-12-05 |
+| 008 | Layout of the upstairs flat — assumptions | Accepted | 2026-12-05 |
+| 009 | Rewards that cannot be farmed | Accepted | 2026-12-05 |
+| 010 | Browser scenarios act on game state, not on wall-clock time | Accepted | 2026-12-05 |

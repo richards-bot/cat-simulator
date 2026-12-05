@@ -135,6 +135,39 @@ The world SHALL contain unusual nap spots. Finding a spot and sleeping in it SHA
 - WHEN the player moves during a nap
 - THEN the nap ends without a score and can be tried again
 
+### Requirement: Gary, the upstairs cat
+The upstairs flat SHALL have a resident cat, Gary: fat, ginger, lazy and visibly different from Biscuit. Gary SHALL NOT be fightable: nothing the player does to him costs points, deals damage or starts a fight. The action control beside him SHALL nudge him over; he SHALL be drawn rolling onto his back and getting up again unaided.
+
+#### Scenario: Nudge
+- GIVEN the cat is beside Gary and not carrying anything
+- WHEN the player uses the action control
+- THEN Gary rolls onto his back, stays there a moment, and rights himself
+- AND only the first roll of a round scores
+
+#### Scenario: Pounce
+- WHEN the cat pounces onto Gary
+- THEN he rolls over in the same way, and neither cat is hurt
+
+### Requirement: Gifts for Gary
+The world SHALL contain gifts the cat can find, pick up, carry one at a time and give to Gary. Each gift SHALL score once, on delivery, with more points the further it has to be carried, plus a one-off bonus for the full set.
+
+#### Scenario: Deliver a gift
+- GIVEN the cat has picked up the odd sock
+- WHEN it reaches Gary and uses the action control
+- THEN the gift's points are awarded once, Gary keeps the gift, and the player is told what he makes of it
+
+#### Scenario: No farming
+- GIVEN a gift has been given to Gary
+- THEN it cannot be picked up again, and further presses beside Gary only nudge him
+
+#### Scenario: Dropped
+- GIVEN the cat is carrying a gift
+- WHEN Biscuit lands a swipe
+- THEN the gift goes back to where it was found and can be fetched again
+
+### Requirement: World map
+The small upstairs bedroom SHALL have a world map that covers most of its west wall.
+
 ### Requirement: Controls
 The game SHALL be playable with keyboard and mouse, with keyboard alone, and with touch, including napping (`Q` or the nap button) and batting. On touch, moving and looking SHALL work at the same time.
 

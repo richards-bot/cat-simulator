@@ -67,6 +67,16 @@ No puzzle can be lost or made unsolvable, and none pays twice.
 
 Thirteen unusual places are worth sleeping in — a cardboard box, the top of the fridge, a sink, someone's keyboard… A spot twinkles faintly until you find it. Stand in it and press `Q` (or the 💤 button): stay still for two and a half seconds and it scores. Each spot pays once to find and once to nap in; napping there again, or on any ordinary bit of floor, is free but worth nothing. Moving cuts a nap short.
 
+### Gary
+
+**Gary** lives in the upstairs flat, on the round rug in the small bedroom under the enormous world map. He is fat, ginger, asleep, and has no interest in fighting anybody: there is no way to hurt him or be hurt by him.
+
+- **Nudge him.** Stand beside him and press `E` (or the **Nudge** button). He rolls onto his back, paddles his paws at the ceiling for a bit, and gets up again in his own time. Pouncing on him does the same. The first flop is worth 10 points; after that it is just for fun.
+- **Bring him presents.** Five gifts are lying about the world, each with a pink ring and a floating heart: a rubber duck and an odd sock upstairs, a pigeon feather in the yard, and a red ribbon and a squeaky toy fish back home. Press `E` to pick one up (one at a time — it shows in your mouth and on the HUD), carry it to Gary and press `E` again. The further it had to come, the more it scores: 10, 15, 20, 25 and 30 points, plus 50 when he has all five.
+- A gift scores once, when Gary gets it. He keeps his presents beside him, so there is nothing to fetch twice. If Biscuit swipes you while you are carrying one, it goes back to where you found it.
+
+The pause screen lists the gifts Gary is still missing and where to look.
+
 ### The cat flap
 
 About 45 seconds in, **Biscuit** comes through the cat flap in the back door. When you meet him the game pauses and you must choose:
@@ -85,7 +95,7 @@ About 45 seconds in, **Biscuit** comes through the cat flap in the back door. Wh
 | Look | Mouse — click the view to capture it. Or `←` `→`, `PgUp` `PgDn` | Right thumb: drag anywhere |
 | Run | Hold `Shift` | Push the joystick all the way |
 | Jump | `Space` | **Jump** button |
-| Eat / bat / pounce | `E`, `F`, `Enter` or left click | **Pounce** button (turns into **Eat** next to food, **Bat** next to a mug) |
+| Eat / bat / carry / pounce | `E`, `F`, `Enter` or left click | **Pounce** button (turns into **Eat** next to food, **Bat** next to a mug, **Pick up** at a gift, **Give** or **Nudge** beside Gary) |
 | Nap | `Q` or `Z` | 💤 button (glows at a nap spot) |
 | Pause | `P` or `Esc` | ⏸ button |
 | Sound on / off | `M` | 🔊 button |
@@ -127,6 +137,7 @@ src/
   game/               Pure game logic — no DOM, no Three.js, fully unit-tested
     config.js           Every tunable number
     layout/             The world as data: both flats, the yard, stairs, food, nap spots, puzzle props
+    gary.js             Gary: nudge-over roll, gifts carried and given once
     naps.js             Nap spots: find once, sleep once
     puzzles/            Red dot, mugs, dance mat, yarn
     physics.js          Player movement and collision against boxes
@@ -150,7 +161,7 @@ The game logic produces events (`eat`, `catch`, `rivalChoice`, …). Rendering, 
 
 ### Debug hook
 
-The Playwright scenarios build with `VITE_TEST_HOOK=1`, exposing `window.__catSim` to set up situations. Normal production builds do not expose this hook.
+The Playwright scenarios build with `VITE_TEST_HOOK=1`, exposing `window.__catSim` to set up situations and to read back what was drawn (`inspect`, `garyRoll`, `flapAngleOf`). Normal production builds do not expose this hook.
 
 ## Known limitations
 
@@ -159,6 +170,8 @@ The Playwright scenarios build with `VITE_TEST_HOOK=1`, exposing `window.__catSi
 - Collision is box-based: round objects (plant pot, bin, lamp bases) have square footprints.
 - You walk through Biscuit and the mice rather than bumping into them.
 - Biscuit and his fight stay in the home flat. He does not follow you outside.
+- Gary never leaves his rug, and you walk through him as you do through Biscuit. A carried gift is drawn in front of the cat at a fixed height; it does not follow the camera when you look up or down.
+- The world map is a blocky sketch of the continents, not a survey.
 - Walls do not cast shadows, so rooms are lit evenly; only furniture and the cat's surroundings near the player are shadowed.
 - The upstairs layout is one reading of a written description — the assumptions are listed in `docs/DECISIONS.md` (ADR-008).
 - In software rendering (as used by the automated browser tests) the first frame after pressing Play can take about a second.

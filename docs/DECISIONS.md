@@ -181,6 +181,36 @@ Scenarios hold keys until the game reports the outcome, and long walks are steer
 ### Consequences
 A slow runner takes longer instead of failing. The fixes are verified locally only; hosted CI has not been run on this branch because nothing was pushed.
 
+## ADR-011: Gary is an action-button character, not a second rival
+
+**Date:** 2026-12-05 | **Status:** Accepted
+
+### Context
+The upstairs flat needed a resident cat who cannot be fought, can be playfully knocked over, and can be brought gifts — on desktop and touch, without disturbing Biscuit, the puzzles or naps.
+
+### Decision
+Gary has his own module (`src/game/gary.js`) and shares nothing with `rival.js`: no health, no states that hurt the player, no movement. He and his gifts reuse the existing action control through one function, `garyOption()`, which both the rules and the on-screen prompt read, so what the button says is what it does. The order is eat, then mug, then Gary or a gift, then pounce; a unit test keeps Gary and every gift at least 1.2 m from food, nap spots and puzzle pieces so one press never has two meanings. A pounce that lands on Gary only rolls him over. How far over he is (`gary.roll`, 0 to 1) is game state; the renderer turns it into the drawn pose and reports the drawn angle to the browser tests.
+
+Rewards follow ADR-009: the first flop, each gift on delivery, and the full set each pay once and never touch the combo. Picking a gift up pays nothing, a given gift cannot be picked up again, and gift points rise with the distance it has to be carried. A swipe from Biscuit sends a carried gift back to where it was found.
+
+Biscuit was already described as "the ginger tom from next door", so Gary is made different by build rather than by colour alone: about twice as wide, loaf-shaped, deeper marmalade with a cream belly and white paws, a purple collar with a bell, eyes shut unless he is rolled over, and his own name tag. The two never share a room.
+
+### Consequences
+No new buttons or keys. Browser tests can assert the roll from what was drawn. Gary is scenery for mice and for collision: they and the player pass through him.
+
+## ADR-012: The world map is sized from the wall, and checked on screen
+
+**Date:** 2026-12-05 | **Status:** Accepted
+
+### Context
+The map in the small bedroom was a 1.9 m by 1.0 m poster. It was asked to take up most of its wall.
+
+### Decision
+The map now runs from the edge of the open door to the corner and from just above the bed to just under the ceiling: 2.52 m by 1.94 m, which is 73% of the wall's length, 75% of its height and 54% of its whole area (the remainder is mostly behind the open door and the bed). Its parts carry a `tag` so tests can find them. A browser test projects the map and the wall onto the screen and classifies the pixels inside the map as sea or land, using a new `inspect` call on the test hook.
+
+### Consequences
+The map is still built from boxes, so the continents are blocky.
+
 ## Quick Reference
 
 | ADR | Title | Status | Date |
@@ -195,3 +225,5 @@ A slow runner takes longer instead of failing. The fixes are verified locally on
 | 008 | Layout of the upstairs flat — assumptions | Accepted | 2026-12-05 |
 | 009 | Rewards that cannot be farmed | Accepted | 2026-12-05 |
 | 010 | Browser scenarios act on game state, not on wall-clock time | Accepted | 2026-12-05 |
+| 011 | Gary is an action-button character, not a second rival | Accepted | 2026-12-05 |
+| 012 | The world map is sized from the wall, and checked on screen | Accepted | 2026-12-05 |

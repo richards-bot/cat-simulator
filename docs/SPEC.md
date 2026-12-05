@@ -41,6 +41,9 @@ Detailed requirements and scenarios: `openspec/specs/cat-simulator/spec.md`.
 | FR11 | Four solvable puzzles with step-by-step feedback and one-off rewards | `src/game/puzzles/` |
 | FR12 | Unusual nap spots: one reward to find, one to sleep in, no repeats | `src/game/naps.js` |
 | FR13 | Atmosphere: sky, sun moving towards evening, lamps, sunbeams, fog, per-zone drawing | `src/render/sky.js`, `src/render/view.js` |
+| FR14 | Gary, the upstairs cat: cannot be fought, rolls over when nudged, rights himself | `src/game/gary.js`, `src/render/gary-*.js` |
+| FR15 | Five gifts to find, carry one at a time and give to Gary; each scores once on delivery | `src/game/gary.js`, `src/game/layout/spots.js` |
+| FR16 | World map covering most of the small upstairs bedroom's west wall | `src/game/layout/upper-bedrooms.js` |
 
 ## Non-Functional
 

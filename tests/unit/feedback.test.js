@@ -253,6 +253,56 @@ describe('action prompt', () => {
   });
 });
 
+describe('mischief feedback', () => {
+  const place = (game, x, y, z) => Object.assign(game.player, { x, y, z, vx: 0, vy: 0, vz: 0, onGround: true });
+  const points = (value) => ({ points: value, multiplier: 1 });
+
+  it('offers to knock a thing off, worded for keys or for touch, and labels the button', () => {
+    const game = createGame({ seed: 3 });
+    const pepper = game.mischief.items.find((item) => item.id === 'pepper');
+    for (const food of game.foods) food.eaten = true;
+    place(game, pepper.x, pepper.y, pepper.z);
+    const context = actionContext(game);
+    expect(context).toEqual({ kind: 'knock', target: 'pepper mill' });
+    expect(promptText(context, false)).toBe('Press E to knock the pepper mill off');
+    expect(promptText(context, true)).toBe('Tap 🐾 to knock the pepper mill off');
+  });
+
+  it('offers to scratch a post and shows how far along the cat is', () => {
+    const game = createGame({ seed: 3 });
+    const tree = game.mischief.posts[0];
+    place(game, tree.x + 0.4, tree.y, tree.z);
+    expect(promptText(actionContext(game), false)).toBe('Press E to scratch the cat-tree post · 0/3');
+    tree.strokes = 2;
+    expect(promptText(actionContext(game), true)).toBe('Tap 🐾 to scratch the cat-tree post · 2/3');
+  });
+
+  it('celebrates each crash, counts them, and explains the idea on the first', () => {
+    const item = { name: 'TV remote', emoji: '📺' };
+    const first = describeEvent({ type: 'itemKnocked', item, award: points(10), count: 1, total: 9 });
+    expect(first.popup).toBe('+10 📺 Knocked off: TV remote 1/9');
+    expect(first.toast).toContain('8 more things are sitting too near an edge');
+    expect(first.sound).toBe('smash');
+    const second = describeEvent({ type: 'itemKnocked', item, award: points(10), count: 2, total: 9 });
+    expect(second.toast).not.toContain('more things');
+    expect(second.toast.length).toBeGreaterThan(5);
+    expect(describeEvent({ type: 'allKnocked', award: points(40) }).popup).toBe('+40 😼 Nothing left on a ledge!');
+  });
+
+  it('counts the rakes and announces the zoomies, paid or not', () => {
+    expect(describeEvent({ type: 'scratch', strokes: 1, total: 3 }).popup).toBe('🐾 Scratch! 1/3');
+    expect(describeEvent({ type: 'scratch', strokes: 3, total: 3 }).popup).toBeUndefined();
+    expect(describeEvent({ type: 'scratch', strokes: 3, total: 3 }).sound).toBe('scratch');
+    const post = { name: 'fence post' };
+    const paid = describeEvent({ type: 'zoomies', post, award: points(15), seconds: 10 });
+    expect(paid.popup).toBe('+15 💨 Zoomies!');
+    expect(paid.toast).toContain('fence post');
+    expect(paid.toast).toContain('10 seconds');
+    expect(describeEvent({ type: 'zoomies', post, award: null, seconds: 10 }).popup).toBe('💨 Zoomies!');
+    expect(describeEvent({ type: 'zoomiesEnd' }).toast).toContain('zoomies have passed');
+  });
+});
+
 describe('quest line and pause notebook', () => {
   const place = (game, x, y, z) => Object.assign(game.player, { x, y, z });
 
@@ -267,7 +317,19 @@ describe('quest line and pause notebook', () => {
     dot.y = 3;
     place(game, 0, 0, 0);
     expect(questHint(game).text).toContain('upstairs');
+    // With the dot caught the line moves on to mischief, and only falls silent when that is done too.
     dot.solved = true;
+    const next = questHint(game);
+    expect(next.text).toMatch(/^🐾 Knock off the TV remote · \d+ m$/);
+    expect(next.target).toBe(game.mischief.items[0]);
+    place(game, -15, 3, -1.6);
+    expect(questHint(game).text).toMatch(/^🐾 Knock off the snow globe · \d m$/);
+    place(game, -15, 0, -1.6);
+    expect(questHint(game).text).toMatch(/^🐾 Knock off the snow globe · \d m ⬆ upstairs$/);
+    place(game, 0, 0, 0);
+    game.mischief.items.find((item) => item.id === 'remote').down = true;
+    expect(questHint(game).text).not.toContain('TV remote');
+    for (const item of game.mischief.items) item.down = true;
     expect(questHint(game)).toBeNull();
   });
 
@@ -293,8 +355,11 @@ describe('quest line and pause notebook', () => {
     const game = createGame({ seed: 3 });
     const fresh = describeProgress(game);
     expect(fresh.heading).toBe('🧩 0/4 puzzles · 💤 0/13 naps');
-    expect(fresh.lines).toHaveLength(6);
-    expect(fresh.lines.at(-2)).toContain('13 nap spots still to find');
+    expect(fresh.lines).toHaveLength(8);
+    expect(fresh.lines[4]).toContain('13 nap spots still to find');
+    expect(fresh.lines[6]).toContain('(0/9 knocked off)');
+    expect(fresh.lines[6]).toContain('📺 TV remote (coffee table)');
+    expect(fresh.lines[7]).toContain('cat-tree post (your living room)');
 
     const { dot, mugs, melody, yarn } = game.puzzles;
     dot.solved = true;
@@ -305,8 +370,16 @@ describe('quest line and pause notebook', () => {
       spot.found = i > 0;
       spot.napped = i > 1;
     });
+    for (const item of game.mischief.items) item.down = item.id !== 'globe';
+    game.mischief.knocked = 8;
+    for (const post of game.mischief.posts) post.paid = post.id !== 'fence';
     const later = describeProgress(game);
-    expect(later.lines).toHaveLength(4);
+    expect(later.lines).toHaveLength(6);
+    expect(later.lines[4]).toContain('(8/9 knocked off): 🔮 snow globe (upstairs coffee table).');
+    expect(later.lines[5]).toContain('fence post (north end of the yard).');
+    for (const item of game.mischief.items) item.down = true;
+    for (const post of game.mischief.posts) post.paid = true;
+    expect(describeProgress(game).lines).toHaveLength(4);
     expect(later.lines[0]).toContain('in the order');
     expect(later.lines[1]).toBe(`💤 Found but not slept in: ${game.naps.spots[1].name}.`);
     expect(later.lines[2]).toContain('1 nap spot still to find');

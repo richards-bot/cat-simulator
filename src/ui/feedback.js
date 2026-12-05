@@ -1,6 +1,7 @@
-import { GARY, NAP, PUZZLE, RIVAL } from '../game/config.js';
+import { GARY, NAP, PUZZLE, RIVAL, SCRATCH } from '../game/config.js';
 import { findEdibleFood } from '../game/game-state.js';
 import { garyOption } from '../game/gary.js';
+import { mischiefOption } from '../game/mischief.js';
 import { currentSpot } from '../game/naps.js';
 import { mugInReach, mugOrder } from '../game/puzzles/mugs.js';
 
@@ -22,6 +23,12 @@ const FLOP_QUIPS = [
   `🙃 Belly up again. ${GARY.name} considers getting up. ${GARY.name} decides against it, for now.`,
   `🙃 ${GARY.name} would like it noted that he was already lying down.`,
   '🙃 He may actually be enjoying this.',
+];
+const CRASH_QUIPS = [
+  'It was too near the edge. Everyone agrees.',
+  'Gravity still works. Good to know.',
+  'You watch it all the way down. Fascinating.',
+  'The humans will blame the wind.',
 ];
 const orderText = (order) => order.map((mug) => `${mug.emoji} ${mug.color}`).join(' → ');
 
@@ -212,6 +219,35 @@ const DESCRIBERS = {
     toast: `💝 ${GARY.name} has everything a cat could want. He gives you one very slow blink — the highest honour there is.`,
     sound: 'fanfare',
   }),
+  itemKnocked: ({ item, award, count, total }) => ({
+    popup: `+${award.points} ${item.emoji} Knocked off: ${item.name} ${count}/${total}`,
+    tone: 'good',
+    toast: count === 1 ? `🐾 ${CRASH_QUIPS[0]} ${total - 1} more things are sitting too near an edge.` : `🐾 ${CRASH_QUIPS[(count - 1) % CRASH_QUIPS.length]}`,
+    sound: 'smash',
+    vibrate: 30,
+    paws: 'swipe',
+  }),
+  allKnocked: ({ award }) => ({
+    popup: `+${award.points} 😼 Nothing left on a ledge!`,
+    tone: 'good',
+    toast: '😼 Every last thing is on the floor, where it belongs. Agent of chaos.',
+    sound: 'fanfare',
+  }),
+  scratch: ({ strokes, total }) => ({
+    popup: strokes < total ? `🐾 Scratch! ${strokes}/${total}` : undefined,
+    tone: 'good',
+    sound: 'scratch',
+    vibrate: 18,
+    paws: 'swipe',
+  }),
+  zoomies: ({ post, award, seconds }) => ({
+    popup: award ? `+${award.points} 💨 Zoomies!` : '💨 Zoomies!',
+    tone: 'good',
+    toast: `💨 Claws sharp after the ${post.name} — you have the zoomies! Extra speed for ${seconds} seconds.`,
+    sound: 'zoom',
+    vibrate: [20, 30, 20, 30, 60],
+  }),
+  zoomiesEnd: () => ({ toast: '😮‍💨 The zoomies have passed. Dignity restored.' }),
   giftDropped: ({ gift }) => ({
     popup: 'Dropped the gift!',
     tone: 'bad',
@@ -240,7 +276,7 @@ const OUTCOME_LINES = {
 
 /**
  * What the action control would do right now, for the on-screen prompt and the touch buttons:
- * { kind: 'eat' | 'bat' | 'give' | 'pickup' | 'nudge' | 'napping' | 'nap' | 'pounce', target, seconds }.
+ * { kind: 'eat' | 'bat' | 'give' | 'pickup' | 'nudge' | 'knock' | 'scratch' | 'napping' | 'nap' | 'pounce', target, seconds }.
  */
 export function actionContext(game) {
   if (game.naps.active) return { kind: 'napping', seconds: Math.max(0, game.naps.active.timer) };
@@ -250,6 +286,9 @@ export function actionContext(game) {
   if (mug) return { kind: 'bat', target: `${mug.color} mug` };
   const gary = garyOption(game);
   if (gary) return { kind: gary.kind, target: gary.gift?.name ?? GARY.name };
+  const mischief = mischiefOption(game);
+  if (mischief?.kind === 'knock') return { kind: 'knock', target: mischief.item.name };
+  if (mischief) return { kind: 'scratch', target: mischief.post.name, strokes: mischief.post.strokes };
   const spot = currentSpot(game);
   if (spot && !spot.napped) return { kind: 'nap', target: spot.name };
   return { kind: 'pounce' };
@@ -262,6 +301,8 @@ export function promptText(context, touch) {
   if (context.kind === 'pickup') return `${touch ? 'Tap 🎁' : 'Press E'} to pick up the ${context.target}`;
   if (context.kind === 'give') return `${touch ? 'Tap 🎁' : 'Press E'} to give ${GARY.name} the ${context.target}`;
   if (context.kind === 'nudge') return `${touch ? 'Tap 🐾' : 'Press E'} to give ${context.target} a gentle nudge`;
+  if (context.kind === 'knock') return `${touch ? 'Tap 🐾' : 'Press E'} to knock the ${context.target} off`;
+  if (context.kind === 'scratch') return `${touch ? 'Tap 🐾' : 'Press E'} to scratch the ${context.target} · ${context.strokes}/${SCRATCH.strokes}`;
   if (context.kind === 'nap') return touch ? `Tap 💤 to nap in the ${context.target}` : `Press Q to nap in the ${context.target}`;
   if (context.kind === 'napping') return `💤 Napping… ${Math.ceil(context.seconds)}`;
   return '';
@@ -284,9 +325,24 @@ function garyHint(game) {
   return null;
 }
 
+/** With the red dot caught, the quest line points at the nearest thing still waiting to be knocked off. */
+function mischiefHint(game) {
+  const { player } = game;
+  let best = null;
+  for (const item of game.mischief.items) {
+    if (item.down) continue;
+    const distance = Math.hypot(item.x - player.x, item.z - player.z, item.y - player.y);
+    if (!best || distance < best.distance) best = { item, distance };
+  }
+  if (!best) return null;
+  const { item, distance } = best;
+  return { text: `🐾 Knock off the ${item.name} · ${Math.max(1, Math.round(distance))} m${storeyHint(item.y - player.y)}`, target: item };
+}
+
 /**
  * The puzzle the cat is at, described for the HUD: { text, target } where `target` (if set) is
- * a point for the compass arrow. Falls back to the red dot, which is always worth chasing.
+ * a point for the compass arrow. Falls back to the red dot, which is always worth chasing, and
+ * after that to whatever is left to knock off a ledge.
  */
 export function questHint(game) {
   const { player, puzzles } = game;
@@ -311,7 +367,7 @@ export function questHint(game) {
     const rise = dot.y - player.y;
     return { text: `🔴 Red dot · ${distance} m${storeyHint(rise)}`, target: dot };
   }
-  return null;
+  return mischiefHint(game);
 }
 
 /** Lines for the pause screen: where things stand and what is left to look for. */
@@ -331,6 +387,14 @@ export function describeProgress(game) {
   if (wanted.length) {
     const places = wanted.map((gift) => `${gift.emoji} ${gift.name} (${gift.hint})`).join(', ');
     lines.push(`🎁 ${GARY.name}, upstairs in the small bedroom, has ${gary.given}/${gary.gifts.length} presents. Carry him: ${places}.`);
+  }
+  const standing = game.mischief.items.filter((item) => !item.down);
+  if (standing.length) {
+    lines.push(`🐾 Too near an edge (${game.mischief.knocked}/${game.mischief.items.length} knocked off): ${standing.map((item) => `${item.emoji} ${item.name} (${item.hint})`).join(', ')}. Jump up beside one and bat it.`);
+  }
+  const unscratched = game.mischief.posts.filter((post) => !post.paid);
+  if (unscratched.length) {
+    lines.push(`💨 Scratch for the zoomies (${SCRATCH.strokes} rakes, extra speed): ${unscratched.map((post) => `${post.name} (${post.hint})`).join(', ')}.`);
   }
   return {
     heading: `🧩 ${game.stats.puzzlesSolved}/4 puzzles · 💤 ${game.stats.napsTaken}/${game.naps.spots.length} naps`,

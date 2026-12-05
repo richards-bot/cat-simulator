@@ -1,7 +1,8 @@
-import { EXPLORE, MOUSE, PLAYER, RIVAL, ROUND, UPPER } from './config.js';
+import { EXPLORE, MOUSE, PLAYER, RIVAL, ROUND, UPPER, ZOOMIES } from './config.js';
 import { createGary, dropGift, garyAction, updateGary } from './gary.js';
-import { buildColliders, flaps, foodSpots, garySpot, giftSpots, mouseHoles, napSpots, upperMouseHoles, zoneAt } from './layout/index.js';
+import { buildColliders, flaps, foodSpots, garySpot, giftSpots, knockSpots, mouseHoles, napSpots, scratchSpots, upperMouseHoles, zoneAt } from './layout/index.js';
 import { createMouse, updateMouse } from './mice.js';
+import { createMischief, mischiefAction, updateMischief } from './mischief.js';
 import { createNaps, interruptNap, updateNaps } from './naps.js';
 import { buildNavGrid } from './nav.js';
 import { createPlayer, stepPlayer } from './physics.js';
@@ -69,6 +70,8 @@ export function createGame(options = {}) {
     naps: createNaps(napSpots),
     puzzles: createPuzzles(createRng(seed ^ PUZZLE_SEED_SALT), colliders),
     gary: createGary(garySpot, giftSpots),
+    mischief: createMischief(knockSpots, scratchSpots),
+    zoomies: 0,
     zone: 'home',
     visited: { home: true, yard: false, upper: false },
     flapSides: flaps.map(() => 0),
@@ -83,6 +86,8 @@ export function createGame(options = {}) {
       puzzlesSolved: 0,
       giftsGiven: 0,
       garyFlops: 0,
+      knockedOff: 0,
+      zoomies: 0,
     },
   };
   for (const level of g.levels) {
@@ -132,7 +137,7 @@ function handleAction(g, events) {
   const p = g.player;
   const food = p.eatTimer <= 0 ? findEdibleFood(g) : null;
   if (food) eat(g, food, events);
-  else if (puzzleAction(g, events) || garyAction(g, events)) p.pounceCooldown = Math.max(p.pounceCooldown, PLAYER.pounceCooldown / 2);
+  else if (puzzleAction(g, events) || garyAction(g, events) || mischiefAction(g, events)) p.pounceCooldown = Math.max(p.pounceCooldown, PLAYER.pounceCooldown / 2);
   else if (p.pounceCooldown <= 0) pounce(g, events);
 }
 
@@ -270,7 +275,8 @@ function trackTravel(g, events) {
   events.push({ type: 'zoneEnter', zone, first, award: first ? awardFlat(g.score, EXPLORE.zonePoints) : null });
 }
 
-function movementIntent(p, input) {
+function movementIntent(g, input) {
+  const p = g.player;
   const forwardX = -Math.sin(p.yaw);
   const forwardZ = -Math.cos(p.yaw);
   let wishX = forwardX * input.moveZ + -forwardZ * input.moveX;
@@ -285,7 +291,7 @@ function movementIntent(p, input) {
     wishZ,
     sprint: Boolean(input.sprint),
     jump: Boolean(input.jump),
-    speedScale: p.eatTimer > 0 ? PLAYER.eatSlowdown : 1,
+    speedScale: (p.eatTimer > 0 ? PLAYER.eatSlowdown : 1) * (g.zoomies > 0 ? ZOOMIES.speedScale : 1),
   };
 }
 
@@ -312,6 +318,9 @@ export function summarize(g) {
     giftsGiven: g.stats.giftsGiven,
     giftsTotal: g.gary.gifts.length,
     garyFlops: g.stats.garyFlops,
+    knockedOff: g.stats.knockedOff,
+    knockTotal: g.mischief.items.length,
+    zoomies: g.stats.zoomies,
     zonesVisited: Object.values(g.visited).filter(Boolean).length,
   };
 }
@@ -331,10 +340,11 @@ export function updateGame(g, input, dt) {
   tickTimers(g, dt, events);
   const asleep = updateNaps(g, input, dt, events);
   if (input.action && !asleep) handleAction(g, events);
-  events.push(...stepPlayer(p, g.colliders, asleep ? STILL : movementIntent(p, input), dt));
+  events.push(...stepPlayer(p, g.colliders, asleep ? STILL : movementIntent(g, input), dt));
   resolvePounce(g, events);
   updatePuzzles(g, dt, events);
   updateGary(g, dt, events);
+  updateMischief(g, dt, events);
   trackTravel(g, events);
   updateMice(g, dt, events);
   updateRivalCat(g, dt, events);

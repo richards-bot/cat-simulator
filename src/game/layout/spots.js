@@ -76,6 +76,29 @@ export const giftSpots = [
   { id: 'fish', name: 'squeaky toy fish', emoji: '🐠', points: 30, x: 5.9, y: 0, z: -2.9, hint: 'far end of your kitchen, back home', thanks: 'All the way from your kitchen! Gary squeaks it once and purrs like a tractor.' },
 ];
 
+/**
+ * Things the humans left too near an edge. `y` is the surface each stands on, (dirX, dirZ) the
+ * way it goes over, and `floorY` the floor it ends up on. `shape` picks how it is drawn.
+ */
+export const knockSpots = [
+  { id: 'remote', name: 'TV remote', emoji: '📺', shape: 'slab', hex: '#2b2d33', x: -2.6, y: 0.42, z: 0.8, dirX: 1, dirZ: 0, floorY: 0, hint: 'coffee table' },
+  { id: 'cactus', name: 'little cactus', emoji: '🌵', shape: 'pot', hex: '#5c946e', x: -3.8, y: 0.94, z: 4.82, dirX: 0, dirZ: -1, floorY: 0, hint: 'living-room windowsill' },
+  { id: 'pepper', name: 'pepper mill', emoji: '🧂', shape: 'tall', hex: '#5b3a29', x: 4.55, y: 0.75, z: -2.2, dirX: 1, dirZ: 0, floorY: 0, hint: 'dining table' },
+  { id: 'pens', name: 'pot of pens', emoji: '🖊️', shape: 'pot', hex: '#30638e', x: 2.0, y: 0.74, z: 4.4, dirX: -1, dirZ: 0, floorY: 0, hint: 'bedroom desk' },
+  { id: 'glass', name: 'glass of water', emoji: '🥛', shape: 'tall', hex: '#bfe6ff', x: 6.52, y: 0.5, z: 1.95, dirX: -1, dirZ: 0, floorY: 0, hint: 'bedside table' },
+  { id: 'can', name: 'watering can', emoji: '🪣', shape: 'pot', hex: '#8fd3d6', x: -8.5, y: 0.5, z: 4.45, dirX: 0, dirZ: -1, floorY: 0, hint: 'recycling box in the yard' },
+  { id: 'looroll', name: 'loo roll', emoji: '🧻', shape: 'pot', hex: '#fffaf0', x: -14.85, y: U + 0.45, z: 2.35, dirX: -1, dirZ: 0, floorY: U, hint: 'upstairs loo' },
+  { id: 'globe', name: 'snow globe', emoji: '🔮', shape: 'globe', hex: '#9ad1ff', x: -14.1, y: U + 0.4, z: -4.6, dirX: 1, dirZ: 0, floorY: U, hint: 'upstairs coffee table' },
+  { id: 'clock', name: 'alarm clock', emoji: '⏰', shape: 'globe', hex: '#d1495b', x: -20.25, y: U + 0.8, z: -4.1, dirX: 0, dirZ: 1, floorY: U, hint: 'chest of drawers in the big bedroom' },
+];
+
+/** Places to sharpen claws: one proper post, and two things that were never meant for it. */
+export const scratchSpots = [
+  { id: 'cat-tree', name: 'cat-tree post', x: -4.85, y: 0.05, z: -4.5, hint: 'your living room' },
+  { id: 'fence', name: 'fence post', x: -9.9, y: 0, z: -5.2, hint: 'north end of the yard' },
+  { id: 'sofa', name: 'arm of the sofa', x: -14.0, y: U, z: -2.83, hint: 'upstairs living room' },
+];
+
 /** Warm pools of light on the floor (and where the low sun slants in from). Decorative. */
 export const sunbeams = [
   { x: -16.5, y: U, z: -6.75, w: 1.5, d: 1.5, fromZ: -7.6 },

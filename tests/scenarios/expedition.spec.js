@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { flapPeaks, openGame, play, progress, snapshot, teleport, walkRouteByKeyboard, watchFlaps } from './helpers.js';
+import { flapPeaks, openGame, play, progress, snapshot, teleport, waitForChoice, walkRouteByKeyboard, watchFlaps } from './helpers.js';
 
 const UPSTAIRS = 3;
 const HALL_Z = -1.6;
@@ -85,6 +85,51 @@ test.describe('desktop: out of the cat flap and upstairs, on foot', () => {
     const blocked = await snapshot(page);
     expect(blocked.player.x).toBeGreaterThan(-7);
     expect((await progress(page)).zone).toBe('home');
+  });
+});
+
+test.describe('desktop: Biscuit calls while the cat is out', () => {
+  test('he waits by the flap instead of asking a cat in the yard, then asks face to face when it walks back in', async ({ page }) => {
+    test.setTimeout(180_000);
+    const RIVAL_DELAY = 12;
+    const FORCE_CHOICE_TIME = 18;
+    const errors = await openGame(page, `seed=3&quality=low&rival=${RIVAL_DELAY}`);
+    await play(page);
+
+    // Out through the flap, on foot, before he arrives.
+    await walkRouteByKeyboard(page, [{ x: -5.4, z: 0 }, { x: -6.3, z: 0 }, { x: -8.0, z: 0, y: 0 }, { x: -9.0, z: 1.4, y: 0 }]);
+    const out = await snapshot(page);
+    expect((await progress(page)).zone).toBe('yard');
+    expect(out.rival.state).toBe('outside');
+
+    // Stay out well past the point where he used to force his question on a cat that was not there.
+    await page.waitForFunction((t) => window.__catSim.game.elapsed > t, RIVAL_DELAY + FORCE_CHOICE_TIME + 12, { timeout: 90_000 });
+    const waiting = await snapshot(page);
+    expect(waiting.state).toBe('playing');
+    expect(waiting.rival.state).toBe('waiting');
+    expect(Math.hypot(waiting.rival.x + 6.1, waiting.rival.z)).toBeLessThan(0.3);
+    expect(waiting.stats.rivalOutcome).toBe('none');
+    await expect(page.locator('#screen-choice')).toBeHidden();
+    await expect(page.locator('#rival-tracker')).toContainText('Biscuit');
+
+    // Walk back in: the question comes the moment the two cats are in the same room.
+    await walkRouteByKeyboard(page, [{ x: -8.0, z: 0, y: 0 }, { x: -6.0, z: 0 }, { x: -3.0, z: -1.6 }], { until: () => window.__catSim.state === 'choice' });
+    await waitForChoice(page);
+    const met = await snapshot(page);
+    expect((await progress(page)).zone).toBe('home');
+    expect(Math.hypot(met.rival.x - met.player.x, met.rival.z - met.player.z)).toBeLessThan(2);
+
+    // Choosing to fight starts it here and now, with the whole clock still to run.
+    await page.keyboard.press('KeyF');
+    await page.waitForFunction(() => window.__catSim.state === 'playing');
+    const fight = await page.evaluate(() => {
+      const { rival, player } = window.__catSim.game;
+      return { state: rival.state, timer: rival.fightTimer, gap: Math.hypot(rival.x - player.x, rival.z - player.z) };
+    });
+    expect(fight.state).toBe('fight');
+    expect(fight.timer).toBeGreaterThan(43);
+    expect(fight.gap).toBeLessThan(3);
+    expect(errors).toEqual([]);
   });
 });
 

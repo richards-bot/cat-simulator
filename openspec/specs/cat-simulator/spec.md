@@ -60,6 +60,13 @@ Partway through the round another cat SHALL enter through a visible cat flap. Th
 - WHEN the choice dialog is shown
 - THEN the clock is stopped and nothing happens until the player picks an option
 
+#### Scenario: Player is out when the rival calls
+- GIVEN the player is in the yard or the upstairs flat
+- WHEN the rival comes in, however long the player stays away
+- THEN the rival waits by the cat flap, no choice is shown, no fight starts and no food is taken
+- AND when the player walks back into the home flat the choice is shown with the two cats in the same room
+- AND a fight chosen then starts with its full time limit
+
 #### Scenario: Befriend
 - WHEN the player chooses befriend
 - THEN a bonus is awarded, the rival stays as a friend, and from then on periodically catches mice that score for the player
@@ -134,6 +141,12 @@ The world SHALL contain unusual nap spots. Finding a spot and sleeping in it SHA
 #### Scenario: Interrupted
 - WHEN the player moves during a nap
 - THEN the nap ends without a score and can be tried again
+
+#### Scenario: A nap is paid for where it is slept
+- GIVEN the cat runs onto a nap spot
+- WHEN the player starts a nap
+- THEN the cat stops where it is rather than sliding on
+- AND a nap is only scored if the cat is still on the spot it started on when the nap ends
 
 ### Requirement: Gary, the upstairs cat
 The upstairs flat SHALL have a resident cat, Gary: fat, ginger, lazy and visibly different from Biscuit. Gary SHALL NOT be fightable: nothing the player does to him costs points, deals damage or starts a fight. The action control beside him SHALL nudge him over; he SHALL be drawn rolling onto his back and getting up again unaided.

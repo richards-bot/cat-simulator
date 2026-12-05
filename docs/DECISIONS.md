@@ -115,7 +115,7 @@ Everything shares one coordinate space and one list of box colliders, so the pla
 2. **3D navigation mesh** — would let mice use stairs; far more code than two grids for no visible gain.
 
 ### Consequences
-Biscuit and the fight stay in the home flat; if the player is elsewhere when he arrives he waits by the flap. Mice never change floor. Hidden colliders (`barrier`, ceiling slabs) stop the cat jumping over fences or onto a roof.
+Biscuit and the fight stay in the home flat. While the player is in the yard or upstairs he sits by the inside of the flap and his encounter timer does not run, so the befriend/fight choice is only ever put face to face and a fight always starts with its full time limit (an earlier build forced the choice after 18 s wherever the player was, which could lose a fight from upstairs). Leaving the flat during a fight the player chose does not stop its clock: walking out is a forfeit. Mice never change floor. Hidden colliders (`barrier`, ceiling slabs) stop the cat jumping over fences or onto a roof.
 
 ## ADR-007: Per-zone drawing and a small pool of moving lights
 

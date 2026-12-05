@@ -110,11 +110,10 @@ const reached = (distance, closest, radius) => distance < radius || (closest < P
 const STEER = { arrive: 0.2, runBeyond: 1.2, aligned: 0.04, walkWithin: 0.3, mousePerRadian: 1 / 0.0023, legTimeout: 45_000 };
 
 /**
- * Walks the cat along waypoints the way a player does: W (with Shift) to go, arrow keys for big
- * turns, small mouse movements for fine aim. Only real input events are used and every decision
- * is made from the game state, never from wall-clock time, so a slow machine just takes longer.
+ * A player's hands on keyboard and mouse: W (with Shift) to go, arrow keys for big turns, small
+ * mouse movements for fine aim. Only real input events are sent.
  */
-export async function walkRouteByKeyboard(page, route) {
+function createKeyboardWalker(page) {
   const { keyboard, mouse } = page;
   const held = new Set();
   const hold = async (key, wanted) => {
@@ -126,22 +125,11 @@ export async function walkRouteByKeyboard(page, route) {
   };
   const { width, height } = page.viewportSize();
   let mouseX = width / 2;
-  await mouse.move(mouseX, height / 2);
-  const trail = createTrail();
-
-  for (const point of route) {
-    const deadline = Date.now() + STEER.legTimeout;
-    let closest = Infinity;
-    for (;;) {
-      const player = await position(page);
-      trail.add(player);
+  return {
+    start: () => mouse.move(mouseX, height / 2),
+    /** One steering decision towards a point. `go: false` only turns to face it. Returns the bearing. */
+    async steer(player, point, { go = true } = {}) {
       const { distance, error } = bearingTo(player, point);
-      if (reached(distance, closest, STEER.arrive)) break;
-      closest = Math.min(closest, distance);
-      if (Date.now() > deadline) {
-        for (const key of [...held]) await hold(key, false);
-        throw new Error(`Stuck walking to ${point.x}, ${point.z}. Path: ${trail.text()}`);
-      }
       const size = Math.abs(error);
       const nudge = -error * STEER.mousePerRadian;
       const mouseFits = mouseX + nudge > 100 && mouseX + nudge < width - 100;
@@ -153,15 +141,119 @@ export async function walkRouteByKeyboard(page, route) {
         await mouse.move(mouseX, height / 2);
       }
       // Run on the long stretches, walk the last metre so as not to overshoot.
-      await hold('ShiftLeft', size <= STEER.walkWithin && distance > STEER.runBeyond);
-      await hold('KeyW', size <= STEER.walkWithin);
+      await hold('ShiftLeft', go && size <= STEER.walkWithin && distance > STEER.runBeyond);
+      await hold('KeyW', go && size <= STEER.walkWithin);
+      return { distance, error };
+    },
+    hold,
+    async release() {
+      for (const key of [...held]) await hold(key, false);
+    },
+  };
+}
+
+/**
+ * Walks the cat along waypoints the way a player does. Every decision is made from the game
+ * state, never from wall-clock time, so a slow machine just takes longer.
+ * options.until: a function run in the page; the walk ends early once it returns true.
+ */
+export async function walkRouteByKeyboard(page, route, { until = null } = {}) {
+  const walker = createKeyboardWalker(page);
+  await walker.start();
+  const trail = createTrail();
+
+  for (const point of route) {
+    const deadline = Date.now() + STEER.legTimeout;
+    let closest = Infinity;
+    for (;;) {
+      if (until && (await page.evaluate(until))) {
+        await walker.release();
+        return;
+      }
+      const player = await position(page);
+      trail.add(player);
+      const { distance } = bearingTo(player, point);
+      if (reached(distance, closest, STEER.arrive)) break;
+      closest = Math.min(closest, distance);
+      if (Date.now() > deadline) {
+        await walker.release();
+        throw new Error(`Stuck walking to ${point.x}, ${point.z}. Path: ${trail.text()}`);
+      }
+      await walker.steer(player, point);
     }
     if (point.y !== undefined) {
       await page.waitForFunction(() => window.__catSim.game.player.onGround);
       expect((await position(page)).y, `height at ${point.x}, ${point.z}. Path: ${trail.text()}`).toBeCloseTo(point.y, 1);
     }
   }
-  for (const key of [...held]) await hold(key, false);
+  await walker.release();
+}
+
+const atRest = (page) =>
+  page.waitForFunction(() => {
+    const { vx, vz, dashX, dashZ, onGround } = window.__catSim.game.player;
+    return onGround && Math.hypot(vx + dashX, vz + dashZ) < 0.05;
+  });
+
+/** Turns on the spot, with arrow keys and mouse, until the cat faces a point. */
+export async function turnToFace(page, point, walker = null) {
+  const hands = walker ?? createKeyboardWalker(page);
+  if (!walker) await hands.start();
+  const deadline = Date.now() + STEER.legTimeout;
+  for (;;) {
+    const { error } = await hands.steer(await position(page), point, { go: false });
+    if (Math.abs(error) <= STEER.aligned) break;
+    if (Date.now() > deadline) throw new Error(`Could not turn to face ${point.x}, ${point.z}`);
+  }
+  await hands.release();
+}
+
+/**
+ * Brings the cat to a stop within `radius` of a point, for places where a stride too far matters
+ * (a worktop edge, a dance-mat pad). It does what a careful player does: face the spot, tap W to
+ * cover about half the gap, let the cat stop, look again.
+ */
+export async function creepTo(page, point, radius = 0.1) {
+  const walker = createKeyboardWalker(page);
+  await walker.start();
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    await atRest(page);
+    const from = await position(page);
+    const { distance } = bearingTo(from, point);
+    if (distance < radius) return;
+    await turnToFace(page, point, walker);
+    await walker.hold('KeyW', true);
+    await page.waitForFunction(
+      ([x, z, stride]) => {
+        const { player } = window.__catSim.game;
+        return Math.hypot(player.x - x, player.z - z) >= stride;
+      },
+      [from.x, from.z, Math.max(0.02, distance * 0.5)],
+    );
+    await walker.hold('KeyW', false);
+  }
+  const { x, z } = await position(page);
+  throw new Error(`Could not settle at ${point.x}, ${point.z}; ended at ${x.toFixed(2)}, ${z.toFixed(2)}`);
+}
+
+/**
+ * Steers by keyboard towards a target that is worked out afresh in the page on every look (for
+ * chasing something that moves), until `aim` returns null. `aim` runs in the page and returns {x, z}.
+ */
+export async function steerByKeyboard(page, aim, { timeout = STEER.legTimeout } = {}) {
+  const walker = createKeyboardWalker(page);
+  await walker.start();
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const target = await page.evaluate(aim);
+    if (!target) break;
+    if (Date.now() > deadline) {
+      await walker.release();
+      throw new Error(`Still steering for ${target.x.toFixed(2)}, ${target.z.toFixed(2)} after ${timeout} ms`);
+    }
+    await walker.steer(await position(page), target);
+  }
+  await walker.release();
 }
 
 /** Raw multi-touch through the DevTools protocol; Playwright's touchscreen only taps. */

@@ -50,7 +50,7 @@ The cat flap in the back door is yours as well as Biscuit's. Walk at it and it s
 - **The yard** — grass, a tree, bins, a flower planter, and an outside staircase along the far wall.
 - **The upstairs flat** — up those stairs and in through the neighbours' cat flap. A galley kitchen with a sink and window is on your left as you come in; the hallway runs straight ahead. The open door on the right is the living room (L-shaped sofa on the left, bookshelf and TV ahead, dining table and French windows round to the left). Two doors on the left lead to the bathroom and to a messy bedroom (computer table, window, single bed, world map). The big messy bedroom with the cabin bed is at the end of the corridor, and opposite the second bedroom the stairs go down to a front door that stays shut.
 
-You walk there and back: there are no loading screens and no teleports. Two more mice live upstairs. Biscuit stays in the home flat; if you are out when he calls, he waits for you by the flap.
+You walk there and back: there are no loading screens and no teleports. Two more mice live upstairs. Biscuit stays in the home flat; if you are out when he calls, he waits for you by the flap and asks his question when you walk back in. (If you pick a fight and then leave, he still wins when the fight timer runs out.)
 
 ### Puzzles
 

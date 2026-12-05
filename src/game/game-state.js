@@ -208,8 +208,16 @@ function loseFight(g, events) {
 }
 
 function updateRivalCat(g, dt, events) {
-  // Biscuit never leaves the home flat, so he only ever hunts the mice that live there.
-  const world = { grid: g.grid, rng: g.rng, player: g.player, elapsed: g.elapsed, mice: g.mice.filter((m) => m.level === 'home') };
+  // Biscuit never leaves the home flat, so he only ever hunts the mice that live there, and he
+  // cannot put his question to a player who is out in the yard or upstairs.
+  const world = {
+    grid: g.grid,
+    rng: g.rng,
+    player: g.player,
+    elapsed: g.elapsed,
+    mice: g.mice.filter((m) => m.level === 'home'),
+    playerAway: g.zone !== 'home',
+  };
   for (const event of updateRival(g.rival, world, dt)) {
     if (event.type === 'rivalChoice') {
       g.mode = 'choice';

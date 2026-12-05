@@ -83,6 +83,8 @@ export const RIVAL = Object.freeze({
   settleTime: 3,
   choiceRadius: 2,
   forceChoiceTime: 18,
+  // How close to the inside of the cat flap he sits while the player is out of the flat.
+  flapWaitRadius: 0.25,
   befriendPoints: 40,
   friendSpeed: 3.7,
   friendCatchPoints: 10,

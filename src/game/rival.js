@@ -84,7 +84,25 @@ export function damageRival(r, grid, rng) {
   return false;
 }
 
+/**
+ * Biscuit cannot leave the home flat, so while the player is out he sits by the flap they must
+ * come back through. Nothing about the encounter advances until they can actually meet.
+ */
+function waitByTheFlap(r, grid, dt) {
+  const post = { x: FLAP.insideX, z: FLAP.z };
+  if (distanceTo(r, post) > RIVAL.flapWaitRadius) {
+    chase(r, grid, post, RIVAL.walkSpeed, 1, dt);
+    return;
+  }
+  r.path = null;
+  r.heading = HALF_PI;
+}
+
 function updateWaiting(r, world, dt, events) {
+  if (world.playerAway) {
+    waitByTheFlap(r, world.grid, dt);
+    return;
+  }
   r.timer += dt;
   if (distanceTo(r, world.player) < RIVAL.choiceRadius || r.timer > RIVAL.forceChoiceTime) {
     r.state = 'choice';
@@ -213,7 +231,8 @@ function updateFight(r, world, dt, events) {
 }
 
 /**
- * world: { grid, rng, player, mice, elapsed }.
+ * world: { grid, rng, player, mice, elapsed, playerAway } — `playerAway` is true while the
+ * player is somewhere the rival cannot follow (the yard or the upstairs flat).
  * Scoring is left to the caller; this only moves the cat and reports events.
  */
 export function updateRival(r, world, dt) {

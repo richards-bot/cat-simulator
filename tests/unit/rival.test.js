@@ -67,6 +67,54 @@ describe('rival cat', () => {
     expect(world.elapsed).toBeLessThan(RIVAL.forceChoiceTime + 8);
   });
 
+  describe('when the player is out of the flat', () => {
+    const away = { x: -15, y: 3, z: -1.6, invuln: 0 };
+    const atTheFlap = (rival) => Math.hypot(rival.x - FLAP.insideX, rival.z - FLAP.z);
+
+    it('never forces the decision, however long the player stays away', () => {
+      const world = { ...makeWorld(away), playerAway: true };
+      const rival = rivalInRoom(world);
+      const events = run(rival, world, RIVAL.forceChoiceTime * 4);
+      expect(has(events, 'rivalChoice')).toBe(false);
+      expect(rival.state).toBe('waiting');
+      expect(atTheFlap(rival)).toBeLessThan(0.3);
+    });
+
+    it('does not ask through the wall, even with the player just outside the flap', () => {
+      const world = { ...makeWorld({ x: FLAP.outsideX, y: 0, z: FLAP.z, invuln: 0 }), playerAway: true };
+      const rival = rivalInRoom(world);
+      expect(Math.hypot(rival.x - world.player.x, rival.z - world.player.z)).toBeLessThan(RIVAL.choiceRadius);
+      expect(has(run(rival, world, 5), 'rivalChoice')).toBe(false);
+    });
+
+    it('goes back to the flap to wait if the player leaves while he is on his way over', () => {
+      const world = makeWorld({ x: 5, y: 0, z: 3, invuln: 0 });
+      const rival = rivalInRoom(world);
+      run(rival, world, RIVAL.settleTime + 4);
+      expect(atTheFlap(rival)).toBeGreaterThan(2);
+      const waited = rival.timer;
+
+      world.player = away;
+      world.playerAway = true;
+      const events = run(rival, world, 30);
+      expect(has(events, 'rivalChoice')).toBe(false);
+      expect(atTheFlap(rival)).toBeLessThan(0.3);
+      // Time spent waiting for an absent player does not count towards forcing the question.
+      expect(rival.timer).toBe(waited);
+      expect(rival.moving).toBe(false);
+    });
+
+    it('picks the encounter up again when the player comes back in', () => {
+      const world = { ...makeWorld(away), playerAway: true };
+      const rival = rivalInRoom(world);
+      run(rival, world, 40);
+      world.player = { x: FLAP.insideX + 0.3, y: 0, z: FLAP.z, invuln: 0 };
+      world.playerAway = false;
+      expect(has(run(rival, world, 0.1), 'rivalChoice')).toBe(true);
+      expect(rival.state).toBe('choice');
+    });
+  });
+
   it('does nothing while the choice is pending', () => {
     const world = makeWorld();
     const rival = rivalInRoom(world);

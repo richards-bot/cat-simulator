@@ -1,47 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { EXPLORE, MOUSE, NAP, PLAYER, ROUND, SCORE, UPPER } from '../../src/game/config.js';
+import { EXPLORE, FLAP, MOUSE, NAP, RIVAL, ROUND, SCORE, UPPER } from '../../src/game/config.js';
 import { chooseRival, createGame, summarize, updateGame } from '../../src/game/game-state.js';
 import { zoneAt } from '../../src/game/layout/index.js';
 import { DT, yawTowards } from '../helpers/bot.js';
+import { HALL, HOME_AGAIN, IN_THROUGH_THE_UPSTAIRS_FLAP, OUT_OF_THE_FLAP, TO_THE_UPSTAIRS_FLAT, UP_THE_OUTSIDE_STAIRS, walkRoute } from '../helpers/game-bot.js';
 
 const U = UPPER.y;
 const idle = { moveX: 0, moveZ: 0, yaw: Math.PI, pitch: 0, sprint: false, jump: false, action: false, nap: false };
 const ofType = (events, type) => events.filter((e) => e.type === type);
 
-/**
- * Plays the game the way a player would: turn to face the next waypoint and hold "forward".
- * No teleports. Returns the events seen, and fails if a waypoint is not reached in time.
- */
-function walkRoute(game, route, { sprint = false } = {}) {
-  const events = [];
-  for (const point of route) {
-    let arrived = false;
-    for (let frame = 0; frame < 15 / DT && !arrived; frame += 1) {
-      const { player } = game;
-      arrived = Math.hypot(point.x - player.x, point.z - player.z) < 0.15;
-      if (arrived) break;
-      events.push(...updateGame(game, { ...idle, yaw: yawTowards(player, point), moveZ: 1, sprint }, DT));
-    }
-    const { x, y, z } = game.player;
-    expect(arrived, `stuck at ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)} on the way to ${point.x}, ${point.z}`).toBe(true);
-    if (point.y !== undefined) expect(game.player.y, `height at ${point.x}, ${point.z}`).toBeCloseTo(point.y, 2);
-  }
-  return events;
-}
-
-// Waypoints, in the order a cat would meet them.
-const OUT_OF_THE_FLAP = [
-  { x: -6.2, z: 0, y: 0 },
-  { x: -8.0, z: 0, y: 0 },
-];
-const UP_THE_OUTSIDE_STAIRS = [
-  { x: -9.9, z: 4.7, y: 0 },
-  { x: -10.9, z: 4.7, y: 0 },
-  { x: -10.9, z: -1.6, y: U },
-];
-const IN_THROUGH_THE_UPSTAIRS_FLAP = [{ x: -12.6, z: -1.6, y: U }];
-const HALL = (x) => ({ x, z: -1.6, y: U });
 const TOUR_OF_THE_ROOMS = [
   { x: -12.8, z: -2.9, y: U },
   { x: -13.4, z: -5.2, y: U },
@@ -61,17 +29,6 @@ const TOUR_OF_THE_ROOMS = [
   HALL(-18.7),
 ];
 const DOWN_TO_THE_FRONT_DOOR_AND_BACK = [{ x: -18.72, z: -7.2, y: 0 }, HALL(-18.72)];
-const HOME_AGAIN = [
-  HALL(-12.6),
-  { x: -10.9, z: -1.6, y: U },
-  { x: -10.9, z: 4.7, y: 0 },
-  // Round the foot of the stairs rather than over the corner of the bottom treads.
-  { x: -9.9, z: 4.7, y: 0 },
-  { x: -8.0, z: 0, y: 0 },
-  { x: -6.0, z: 0, y: 0 },
-  { x: PLAYER.start.x, z: PLAYER.start.z, y: 0 },
-];
-
 describe('an expedition upstairs and back, on foot', () => {
   it('walks from the living room, out of the cat flap, up the stairs and in through the upstairs flap', () => {
     const game = createGame({ seed: 5, rivalDelay: 9999 });
@@ -187,20 +144,6 @@ describe('the rest of the game while the cat is away', () => {
     expect(ofType(updateGame(game, idle, DT), 'mouseAlert')).toHaveLength(0);
   });
 
-  it('still has Biscuit ask his question when the cat is upstairs, and both answers still work', () => {
-    for (const choice of ['befriend', 'fight']) {
-      const game = createGame({ seed: 5, rivalDelay: 1 });
-      place(game, -15, U, -1.6);
-      const events = run(game, 30);
-      expect(ofType(events, 'rivalEnter')).toHaveLength(1);
-      expect(game.mode).toBe('choice');
-      expect(chooseRival(game, choice)).toHaveLength(1);
-      expect(game.mode).toBe('playing');
-      // Upstairs is out of his reach: he cannot land a hit through a wall and a storey.
-      expect(ofType(run(game, 10), 'playerHit')).toHaveLength(0);
-    }
-  });
-
   it('sets a goal that needs more than the old flat alone, in a round long enough to explore', () => {
     const game = createGame({ seed: 5 });
     const homeSnacks = game.foods.slice(0, 10).reduce((sum, f) => sum + f.points, 0);
@@ -209,5 +152,114 @@ describe('the rest of the game while the cat is away', () => {
     const everythingStatic =
       game.foods.reduce((sum, f) => sum + f.points, 0) + game.naps.spots.reduce((sum, s) => sum + s.points, 0);
     expect(everythingStatic).toBeGreaterThan(SCORE.target);
+  });
+});
+
+describe('Biscuit calls while the cat is out', () => {
+  const RIVAL_DELAY = 15;
+  const gap = (game) => Math.hypot(game.rival.x - game.player.x, game.rival.z - game.player.z);
+
+  function run(game, seconds) {
+    const events = [];
+    for (let i = 0; i < Math.round(seconds / DT); i += 1) events.push(...updateGame(game, { ...idle, yaw: game.player.yaw }, DT));
+    return events;
+  }
+
+  /** The cat is already through the upstairs flap, on foot, when Biscuit comes in downstairs. */
+  function catUpstairs() {
+    const game = createGame({ seed: 5, rivalDelay: RIVAL_DELAY });
+    const events = walkRoute(game, TO_THE_UPSTAIRS_FLAT, { sprint: true });
+    expect(game.elapsed).toBeLessThan(RIVAL_DELAY);
+    expect(game.zone).toBe('upper');
+    return { game, events };
+  }
+
+  /** Walks home until the game stops for Biscuit's question. */
+  function walkHomeToBiscuit(game) {
+    const events = walkRoute(game, HOME_AGAIN, { until: (g) => g.mode === 'choice' });
+    expect(game.mode).toBe('choice');
+    return events;
+  }
+
+  it('he waits by the flap, however long the cat stays away: no question, no fight, nothing stolen', () => {
+    const { game } = catUpstairs();
+    const events = run(game, RIVAL.forceChoiceTime + RIVAL.fightTimeout + 60);
+
+    expect(ofType(events, 'rivalEnter')).toHaveLength(1);
+    expect(ofType(events, 'rivalChoice')).toHaveLength(0);
+    expect(ofType(events, 'fightLost')).toHaveLength(0);
+    expect(game.mode).toBe('playing');
+    expect(game.rival.state).toBe('waiting');
+    expect(Math.hypot(game.rival.x - FLAP.insideX, game.rival.z - FLAP.z)).toBeLessThan(0.3);
+    expect(game.foods.some((food) => food.stolen)).toBe(false);
+    expect(summarize(game).rivalOutcome).toBe('none');
+    expect(game.score.total).toBe(2 * EXPLORE.zonePoints);
+  });
+
+  it('he does not ask a cat that is only out in the yard either', () => {
+    const game = createGame({ seed: 5, rivalDelay: RIVAL_DELAY });
+    walkRoute(game, [...OUT_OF_THE_FLAP, UP_THE_OUTSIDE_STAIRS[0]]);
+    const events = run(game, RIVAL_DELAY + RIVAL.forceChoiceTime + 30);
+    expect(ofType(events, 'rivalEnter')).toHaveLength(1);
+    expect(game.zone).toBe('yard');
+    expect(game.mode).toBe('playing');
+    expect(game.rival.state).toBe('waiting');
+  });
+
+  it('asks his question face to face once the cat walks back in, and can then be befriended', () => {
+    const { game } = catUpstairs();
+    run(game, 60);
+    const back = walkHomeToBiscuit(game);
+
+    expect(ofType(back, 'rivalChoice')).toHaveLength(1);
+    expect(game.zone).toBe('home');
+    expect(gap(game)).toBeLessThan(RIVAL.choiceRadius);
+    const before = game.score.total;
+    expect(chooseRival(game, 'befriend')[0]).toMatchObject({ type: 'befriended', award: { points: RIVAL.befriendPoints } });
+    expect(game.rival.state).toBe('friend');
+
+    const after = run(game, 40);
+    const catches = ofType(after, 'friendCatch');
+    expect(catches.length).toBeGreaterThanOrEqual(1);
+    expect(game.score.total).toBe(before + RIVAL.befriendPoints + catches.length * RIVAL.friendCatchPoints);
+    expect(summarize(game).rivalOutcome).toBe('friend');
+  });
+
+  it('starts the fight face to face with the whole clock left, and the fight can be won by playing it', () => {
+    const { game } = catUpstairs();
+    run(game, 60);
+    walkHomeToBiscuit(game);
+    expect(chooseRival(game, 'fight')).toEqual([{ type: 'fightStart' }]);
+    expect(game.rival.fightTimer).toBe(RIVAL.fightTimeout);
+    expect(gap(game)).toBeLessThan(RIVAL.choiceRadius);
+
+    // Fight it out with the controls alone: face him, close in, pounce whenever the pounce is ready.
+    const events = [];
+    const start = game.elapsed;
+    while (game.rival.state === 'fight' && game.elapsed - start < RIVAL.fightTimeout + 5) {
+      const { player, rival } = game;
+      const close = gap(game) < 1.3;
+      const input = { ...idle, yaw: yawTowards(player, rival), moveZ: close ? 0 : 1, sprint: !close, action: close && player.pounceCooldown <= 0 };
+      events.push(...updateGame(game, input, DT));
+    }
+    expect(ofType(events, 'fightLost')).toHaveLength(0);
+    expect(ofType(events, 'rivalHit')).toHaveLength(RIVAL.fightHp);
+    expect(ofType(events, 'fightWon')).toHaveLength(1);
+    expect(game.elapsed - start).toBeLessThan(RIVAL.fightTimeout);
+    expect(summarize(game).rivalOutcome).toBe('fightWon');
+    expect(game.foods.some((food) => food.stolen)).toBe(false);
+  });
+
+  it('counts walking out on a fight the cat picked as losing it', () => {
+    const { game } = catUpstairs();
+    run(game, 20);
+    walkHomeToBiscuit(game);
+    chooseRival(game, 'fight');
+    game.player.invuln = 99;
+    walkRoute(game, [{ x: -6.2, z: 0 }, { x: -8.0, z: 0 }, { x: -9.0, z: 1.4 }], { sprint: true });
+    const events = run(game, RIVAL.fightTimeout);
+    expect(game.zone).toBe('yard');
+    expect(ofType(events, 'fightLost')).toHaveLength(1);
+    expect(summarize(game).rivalOutcome).toBe('fightLost');
   });
 });

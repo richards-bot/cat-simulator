@@ -81,6 +81,12 @@ test.describe('desktop: Gary, the cat upstairs', () => {
     await letGameRun(page, 0.3);
     const before = await progress(page);
 
+    // Exercise input that arrives between slow game frames, as on software-rendered CI.
+    await page.evaluate(() => {
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) => raf((time) => setTimeout(() => callback(time), 150));
+    });
+
     let lowest = before.score;
     for (let i = 0; i < 6; i += 1) {
       // A proper run-up pounce from the doorway, by key and by mouse click alike.
@@ -90,6 +96,9 @@ test.describe('desktop: Gary, the cat upstairs', () => {
       await standAt(page, DOORWAY);
       if (i % 2) await page.mouse.click(640, 360);
       else await page.keyboard.press('KeyE');
+      // The input is queued until a game frame; an idle/grounded check alone can pass
+      // before the pounce has even started. Require every key/click to start one first.
+      await page.waitForFunction(() => window.__catSim.game.player.pounceTimer > 0);
       await page.waitForFunction(() => window.__catSim.game.player.pounceTimer <= 0 && window.__catSim.game.player.onGround);
       lowest = Math.min(lowest, (await progress(page)).score);
       await expect(page.locator('#fight-hud')).toBeHidden();

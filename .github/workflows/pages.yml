@@ -9,6 +9,17 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
+  browser-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
   build:
     runs-on: ubuntu-latest
     steps:
@@ -20,8 +31,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -1,5 +1,6 @@
-import { NAP, PUZZLE, RIVAL } from '../game/config.js';
+import { GARY, NAP, PUZZLE, RIVAL } from '../game/config.js';
 import { findEdibleFood } from '../game/game-state.js';
+import { garyOption } from '../game/gary.js';
 import { currentSpot } from '../game/naps.js';
 import { mugInReach, mugOrder } from '../game/puzzles/mugs.js';
 
@@ -15,6 +16,13 @@ const ZONE_TOASTS = {
   upper: '🏠 The upstairs flat: more snacks, more mice, puzzles and odd places to sleep.',
   home: '🏡 Home again.',
 };
+const FLOP_QUIPS = [
+  `🙃 Over he goes! ${GARY.name} lies on his back, paws in the air, entirely unbothered.`,
+  `🙃 ${GARY.name} rolls over with all the dignity of a dropped loaf.`,
+  `🙃 Belly up again. ${GARY.name} considers getting up. ${GARY.name} decides against it, for now.`,
+  `🙃 ${GARY.name} would like it noted that he was already lying down.`,
+  '🙃 He may actually be enjoying this.',
+];
 const orderText = (order) => order.map((mug) => `${mug.emoji} ${mug.color}`).join(' → ');
 
 const multiplierText = (award) => (award.multiplier > 1 ? ` ×${award.multiplier}` : '');
@@ -173,6 +181,42 @@ const DESCRIBERS = {
     vibrate: [40, 40, 80],
   }),
   allPuzzles: ({ award }) => ({ popup: `+${award.points} 🧠 Every puzzle solved!`, tone: 'good' }),
+  garyMet: () => ({
+    toast: `🐈 This is ${GARY.name}. ${GARY.name} lives here and has not moved since Tuesday. Far too lazy to fight — but he likes a gentle nudge, and he loves a present.`,
+    sound: 'meow',
+  }),
+  garyFlop: ({ count, award }) => ({
+    popup: award ? `+${award.points} 🙃 Flop! Belly up` : '🙃 Flop!',
+    tone: 'friend',
+    toast: FLOP_QUIPS[(count - 1) % FLOP_QUIPS.length],
+    sound: 'purr',
+    vibrate: 25,
+  }),
+  giftPicked: ({ gift }) => ({
+    popup: `${gift.emoji} Picked up: ${gift.name}`,
+    tone: 'good',
+    toast: `🎁 You are carrying the ${gift.name}. ${GARY.name}, upstairs in the small bedroom, would love it.`,
+    sound: 'click',
+    vibrate: 20,
+  }),
+  giftGiven: ({ gift, award, count, total }) => ({
+    popup: `+${award.points} ${gift.emoji} Gift for ${GARY.name}! ${count}/${total}`,
+    tone: 'friend',
+    toast: `💝 ${gift.thanks}`,
+    sound: 'purr',
+    vibrate: [30, 40, 30],
+  }),
+  allGifts: ({ award }) => ({
+    popup: `+${award.points} 💝 ${GARY.name}\u2019s favourite visitor!`,
+    tone: 'friend',
+    toast: `💝 ${GARY.name} has everything a cat could want. He gives you one very slow blink — the highest honour there is.`,
+    sound: 'fanfare',
+  }),
+  giftDropped: ({ gift }) => ({
+    popup: 'Dropped the gift!',
+    tone: 'bad',
+    toast: `😿 You dropped the ${gift.name}. It is back where you found it.`,
+  }),
 };
 
 export function describeEvent(event) {
@@ -196,7 +240,7 @@ const OUTCOME_LINES = {
 
 /**
  * What the action control would do right now, for the on-screen prompt and the touch buttons:
- * { kind: 'eat' | 'bat' | 'napping' | 'nap' | 'pounce', target, seconds }.
+ * { kind: 'eat' | 'bat' | 'give' | 'pickup' | 'nudge' | 'napping' | 'nap' | 'pounce', target, seconds }.
  */
 export function actionContext(game) {
   if (game.naps.active) return { kind: 'napping', seconds: Math.max(0, game.naps.active.timer) };
@@ -204,6 +248,8 @@ export function actionContext(game) {
   if (food) return { kind: 'eat', target: food.name.toLowerCase() };
   const mug = mugInReach(game.puzzles.mugs, game.player);
   if (mug) return { kind: 'bat', target: `${mug.color} mug` };
+  const gary = garyOption(game);
+  if (gary) return { kind: gary.kind, target: gary.gift?.name ?? GARY.name };
   const spot = currentSpot(game);
   if (spot && !spot.napped) return { kind: 'nap', target: spot.name };
   return { kind: 'pounce' };
@@ -213,6 +259,9 @@ export function actionContext(game) {
 export function promptText(context, touch) {
   if (context.kind === 'eat') return touch ? `Tap 🍽️ to eat the ${context.target}` : `Press E to eat the ${context.target}`;
   if (context.kind === 'bat') return touch ? `Tap 🐾 to bat the ${context.target}` : `Press E to bat the ${context.target}`;
+  if (context.kind === 'pickup') return `${touch ? 'Tap 🎁' : 'Press E'} to pick up the ${context.target}`;
+  if (context.kind === 'give') return `${touch ? 'Tap 🎁' : 'Press E'} to give ${GARY.name} the ${context.target}`;
+  if (context.kind === 'nudge') return `${touch ? 'Tap 🐾' : 'Press E'} to give ${context.target} a gentle nudge`;
   if (context.kind === 'nap') return touch ? `Tap 💤 to nap in the ${context.target}` : `Press Q to nap in the ${context.target}`;
   if (context.kind === 'napping') return `💤 Napping… ${Math.ceil(context.seconds)}`;
   return '';
@@ -220,6 +269,20 @@ export function promptText(context, touch) {
 
 const sameStorey = (player, y) => Math.abs(player.y - y) < 1.6;
 const within = (player, point, radius) => Math.hypot(player.x - point.x, player.z - point.z) < radius;
+const storeyHint = (rise) => (rise > 1 ? ' ⬆ upstairs' : rise < -1 ? ' ⬇ downstairs' : '');
+
+/** Carrying a present outranks everything; otherwise Gary only gets a mention when the cat is with him. */
+function garyHint(game) {
+  const { player, gary } = game;
+  if (gary.carrying) {
+    const distance = Math.max(1, Math.round(Math.hypot(gary.x - player.x, gary.z - player.z, gary.y - player.y)));
+    return { text: `🎁 Take the ${gary.carrying.name} to ${GARY.name} · ${distance} m${storeyHint(gary.y - player.y)}`, target: gary };
+  }
+  if (gary.given < gary.gifts.length && sameStorey(player, gary.y) && within(player, gary, GARY.meetRadius)) {
+    return { text: `🎁 ${GARY.name} has ${gary.given}/${gary.gifts.length} presents` };
+  }
+  return null;
+}
 
 /**
  * The puzzle the cat is at, described for the HUD: { text, target } where `target` (if set) is
@@ -228,6 +291,8 @@ const within = (player, point, radius) => Math.hypot(player.x - point.x, player.
 export function questHint(game) {
   const { player, puzzles } = game;
   const { dot, mugs, melody, yarn } = puzzles;
+  const gary = garyHint(game);
+  if (gary) return gary;
   if (!melody.solved && sameStorey(player, melody.y) && within(player, melody, PUZZLE.melody.nearRadius)) {
     if (melody.phase === 'input') {
       const dots = '●'.repeat(melody.progress) + '○'.repeat(melody.sequence.length - melody.progress);
@@ -244,7 +309,7 @@ export function questHint(game) {
   if (!dot.solved) {
     const distance = Math.max(1, Math.round(Math.hypot(dot.x - player.x, dot.z - player.z, dot.y - player.y)));
     const rise = dot.y - player.y;
-    return { text: `🔴 Red dot · ${distance} m${rise > 1 ? ' ⬆ upstairs' : rise < -1 ? ' ⬇ downstairs' : ''}`, target: dot };
+    return { text: `🔴 Red dot · ${distance} m${storeyHint(rise)}`, target: dot };
   }
   return null;
 }
@@ -261,10 +326,24 @@ export function describeProgress(game) {
   if (waiting.length) lines.push(`💤 Found but not slept in: ${waiting.join(', ')}.`);
   const hidden = game.naps.spots.filter((spot) => !spot.found).length;
   if (hidden) lines.push(`✦ ${hidden} nap ${hidden === 1 ? 'spot' : 'spots'} still to find — watch for a twinkle. Each pays once to find (+${NAP.findPoints}) and once to nap in.`);
+  const { gary } = game;
+  const wanted = gary.gifts.filter((gift) => gift.state !== 'given');
+  if (wanted.length) {
+    const places = wanted.map((gift) => `${gift.emoji} ${gift.name} (${gift.hint})`).join(', ');
+    lines.push(`🎁 ${GARY.name}, upstairs in the small bedroom, has ${gary.given}/${gary.gifts.length} presents. Carry him: ${places}.`);
+  }
   return {
     heading: `🧩 ${game.stats.puzzlesSolved}/4 puzzles · 💤 ${game.stats.napsTaken}/${game.naps.spots.length} naps`,
     lines,
   };
+}
+
+function garyLine({ giftsGiven = 0, giftsTotal, garyFlops = 0 }) {
+  const rolls = garyFlops === 1 ? 'once' : `${garyFlops} times`;
+  if (giftsGiven === giftsTotal) return `${GARY.name} got all ${giftsTotal} presents and has named you his favourite visitor.`;
+  if (giftsGiven > 0) return `You brought ${GARY.name} ${giftsGiven} of ${giftsTotal} presents${garyFlops ? ` and rolled him over ${rolls}` : ''}.`;
+  if (garyFlops > 0) return `You rolled ${GARY.name} over ${rolls} and brought him nothing. He forgives you.`;
+  return `${GARY.name}, upstairs, slept through the whole day. Next time, take him a present.`;
 }
 
 /** Text for the end-of-round screen. */
@@ -276,6 +355,7 @@ export function describeSummary(summary) {
       : `You were ${summary.target - summary.score} points short of the ${summary.target}-point goal.`,
     rank: `${summary.rank.emoji} ${summary.rank.title}`,
     rival: OUTCOME_LINES[summary.rivalOutcome](summary),
+    gary: garyLine(summary),
   };
 }
 

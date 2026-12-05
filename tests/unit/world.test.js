@@ -5,11 +5,13 @@ import {
   INSIDE_STAIRS,
   OUTSIDE_STAIRS,
   UPPER_ROOMS,
+  WORLD_MAP,
   YARD,
   buildColliders,
   dotTrail,
   flaps,
   foodSpots,
+  furniture,
   melodySpots,
   mugSpots,
   napSpots,
@@ -367,5 +369,44 @@ describe('navigation upstairs', () => {
     for (const hole of upperMouseHoles) {
       expect(isFree(grid, hole.x + hole.nx * 0.4, hole.z + hole.nz * 0.4)).toBe(true);
     }
+  });
+});
+
+describe('the world map in the small bedroom', () => {
+  const room = UPPER_ROOMS.bedroom2;
+  const parts = furniture.filter((part) => part.tag === 'worldMap');
+  const span = (lo, hi) => Math.max(...parts.map((p) => p[hi])) - Math.min(...parts.map((p) => p[lo]));
+  const wall = { length: room.z1 - room.z0, height: UPPER.ceiling };
+
+  it('hangs flat on the west wall, above the bed and below the ceiling', () => {
+    expect(parts.length).toBeGreaterThan(20);
+    for (const part of parts) {
+      expect(part.solid).toBe(false);
+      expect(part.x0).toBeGreaterThanOrEqual(room.x0);
+      expect(part.x1).toBeLessThan(room.x0 + 0.05);
+      expect(part.z0).toBeGreaterThanOrEqual(WORLD_MAP.z0 - 1e-9);
+      expect(part.z1).toBeLessThanOrEqual(WORLD_MAP.z1 + 1e-9);
+      expect(part.y0).toBeGreaterThan(U + 0.6);
+      expect(part.y1).toBeLessThan(U + UPPER.ceiling);
+    }
+  });
+
+  it('takes up most of that wall', () => {
+    const width = span('z0', 'z1');
+    const height = span('y0', 'y1');
+    expect(width).toBeCloseTo(WORLD_MAP.z1 - WORLD_MAP.z0, 5);
+    expect(width / wall.length).toBeGreaterThan(0.7);
+    expect(height / wall.height).toBeGreaterThan(0.7);
+    expect((width * height) / (wall.length * wall.height)).toBeGreaterThan(0.5);
+    // More than twice the size of the poster it replaced (1.9 m by 1.0 m).
+    expect(width * height).toBeGreaterThan(2 * 1.9 * 1.0);
+  });
+
+  it('shows land on every side of the equator, in more than one colour', () => {
+    const land = parts.filter((p) => p.x1 > room.x0 + 0.025);
+    const middle = U + (WORLD_MAP.y0 + WORLD_MAP.y1) / 2;
+    expect(land.filter((p) => p.y0 > middle).length).toBeGreaterThan(5);
+    expect(land.filter((p) => p.y1 < middle).length).toBeGreaterThan(5);
+    expect(new Set(parts.map((p) => p.color)).size).toBeGreaterThanOrEqual(6);
   });
 });

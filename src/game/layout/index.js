@@ -10,6 +10,7 @@ import { UPPER_FLAP, upperCeiling, upperFloors, upperShellParts, upperWalls } fr
 import { YARD, yardParts } from './yard.js';
 
 export { dotTrail, foodSpots, garySpot, giftSpots, lamps, melodySpots, mouseHoles, mugSpots, napSpots, sunbeams, upperMouseHoles, yarnSpots } from './spots.js';
+export { WORLD_MAP } from './upper-bedrooms.js';
 export { INSIDE_STAIRS, UPPER_ROOMS } from './upper-shell.js';
 export { OUTSIDE_STAIRS, YARD } from './yard.js';
 

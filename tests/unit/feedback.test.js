@@ -293,8 +293,8 @@ describe('quest line and pause notebook', () => {
     const game = createGame({ seed: 3 });
     const fresh = describeProgress(game);
     expect(fresh.heading).toBe('🧩 0/4 puzzles · 💤 0/13 naps');
-    expect(fresh.lines).toHaveLength(5);
-    expect(fresh.lines.at(-1)).toContain('13 nap spots still to find');
+    expect(fresh.lines).toHaveLength(6);
+    expect(fresh.lines.at(-2)).toContain('13 nap spots still to find');
 
     const { dot, mugs, melody, yarn } = game.puzzles;
     dot.solved = true;
@@ -306,7 +306,7 @@ describe('quest line and pause notebook', () => {
       spot.napped = i > 1;
     });
     const later = describeProgress(game);
-    expect(later.lines).toHaveLength(3);
+    expect(later.lines).toHaveLength(4);
     expect(later.lines[0]).toContain('in the order');
     expect(later.lines[1]).toBe(`💤 Found but not slept in: ${game.naps.spots[1].name}.`);
     expect(later.lines[2]).toContain('1 nap spot still to find');

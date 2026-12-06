@@ -286,7 +286,7 @@ describe('burying, or not', () => {
     // Out of use while it airs, even with a full tummy; fine again afterwards.
     eat(game, 2);
     onSpot(game, 'tray');
-    expect(litterOption(game)).toEqual({ kind: 'whiffy', spot: tray });
+    expect(litterOption(game)).toEqual({ kind: 'whiffy', spot: tray, elsewhere: spotOf(game, 'planter') });
     expect(ofType(pressAction(game), 'pounce')).toHaveLength(1);
     wait(game, LITTER.whiffTime);
     onSpot(game, 'tray');

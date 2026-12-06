@@ -122,9 +122,10 @@ export function litterProgress(game) {
 }
 
 /** A line for the end-of-round screen. */
-export function litterLine({ litterTrips = 0, litterBuried = 0, litterLeft = 0 }) {
+export function litterLine({ litterTrips = 0, litterBuried = 0, litterLeft = 0, litterPending = 0 }) {
   const times = (count) => (count === 1 ? 'once' : `${count} times`);
   if (litterTrips === 0) return 'You held it in all day. Heroic, and slightly worrying.';
+  if (litterPending > 0) return `You did your business ${times(litterTrips)}: ${litterBuried} neatly buried, ${litterLeft} left for the humans to find, ${litterPending} still awaiting burial when time ran out.`;
   if (litterLeft === 0) return `You did your business ${times(litterTrips)} and buried every last one. A model citizen.`;
   if (litterBuried === 0) return `You did your business ${times(litterTrips)} and buried none of it. The humans have some discoveries ahead.`;
   return `You did your business ${times(litterTrips)}: ${litterBuried} neatly buried, ${litterLeft} left for the humans to find.`;

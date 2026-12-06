@@ -336,6 +336,7 @@ export function summarize(g) {
     litterTrips: g.stats.litterTrips,
     litterBuried: g.stats.litterBuried,
     litterLeft: g.stats.litterLeft,
+    litterPending: g.litter.phase === 'burying' ? 1 : 0,
     zonesVisited: Object.values(g.visited).filter(Boolean).length,
   };
 }

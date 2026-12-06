@@ -7,6 +7,7 @@ import { interruptLitter, litterOption } from '../../src/game/litter.js';
 import { startFight } from '../../src/game/rival.js';
 import { DT } from '../helpers/bot.js';
 import { IDLE, pressAction, wait } from '../helpers/game-bot.js';
+import { litterLine } from '../../src/ui/feedback-litter.js';
 
 const colliders = buildColliders();
 const newGame = () => {
@@ -48,6 +49,35 @@ const bury = (game) => {
   for (let i = 0; i < LITTER.buryKicks; i += 1) events.push(...pressAction(game));
   return events;
 };
+
+describe('litter at the end of a round', () => {
+  it('reports a completed trip still awaiting burial honestly', () => {
+    const game = newGame();
+    game.litter.tummy = LITTER.need;
+    go(game, 'tray');
+    expect(game.litter.phase).toBe('burying');
+    game.remaining = 0.01;
+    const summary = ofType(updateGame(game, IDLE, 0.02), 'gameOver')[0].summary;
+    expect(summary).toMatchObject({ litterTrips: 1, litterBuried: 0, litterLeft: 0, litterPending: 1 });
+    expect(litterLine(summary)).toContain('1 still awaiting burial');
+    expect(litterLine(summary)).not.toContain('buried every last one');
+    expect(summarize(game)).toEqual(summary);
+  });
+
+  it('preserves a completed burial and a normally left trip at game over', () => {
+    const game = newGame();
+    game.litter.tummy = LITTER.need;
+    go(game, 'tray');
+    bury(game);
+    game.litter.tummy = LITTER.need;
+    go(game, 'tray');
+    wait(game, LITTER.buryWindow + 0.1);
+    game.remaining = 0.01;
+    const summary = ofType(updateGame(game, IDLE, 0.02), 'gameOver')[0].summary;
+    expect(summary).toMatchObject({ litterTrips: 2, litterBuried: 1, litterLeft: 1, litterPending: 0 });
+    expect(litterLine(summary)).toBe('You did your business 2 times: 1 neatly buried, 1 left for the humans to find.');
+  });
+});
 
 describe('litter spots in the world', () => {
   it('puts a spot in the home flat, the yard and upstairs, each on something to stand on', () => {

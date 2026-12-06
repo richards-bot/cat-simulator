@@ -345,6 +345,8 @@
 @media (max-height: 460px) {
   .hud-left { flex-direction: row; align-items: flex-start; }
   .hud-chips { flex-direction: column; max-width: none; }
+  /* The fixed counters stay on one line each, which keeps the column short enough for six of them. */
+  .hud-chips > .chip:not([id]) { white-space: nowrap; }
   .goal-text { display: none; }
   .fight-hud { padding: 3px 12px 5px; }
   .toasts { width: min(44vw, 520px); }
@@ -449,8 +451,17 @@
   display: none;
 }
 
+/* Phones held sideways have no room under the clock, and the paws fill the strip between the
+   thumbs: the tip goes in the empty corner under the pause button instead. */
 @media (max-height: 460px) {
-  .coach { max-width: 44vw; padding: 3px 10px; font-size: 0.85rem; }
+  .coach {
+    position: fixed;
+    top: calc(68px + var(--safe-top));
+    right: calc(10px + var(--safe-right));
+    max-width: min(230px, 26vw);
+    padding: 4px 10px;
+    font-size: 0.85rem;
+  }
 }
 
 /* Zoomies: streaks rush in from the edges of the view. Drawn in CSS, so it costs no draw calls. */

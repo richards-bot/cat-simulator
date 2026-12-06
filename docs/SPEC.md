@@ -1,10 +1,10 @@
 # Project Specification
 
-> Status: Implemented (v2: wider world, puzzles, naps) | Updated: 2026-12-05
+> Status: Implemented (v3: mischief, zoomies, coach tips, comfort settings) | Updated: 2026-12-05
 
 ## Summary
 
-Whiskers at Home is a first-person 3D cat simulator that runs in desktop and mobile browsers. The player explores a furnished flat as a cat, eats food, catches mice, and must choose to befriend or fight a rival cat that enters through the cat flap. The same cat flap leads out to a yard, up an outside staircase and into a second flat, with four puzzles and thirteen unusual nap spots along the way. A round is an 8-minute score attack with a 600-point target.
+Whiskers at Home is a first-person 3D cat simulator that runs in desktop and mobile browsers. The player explores a furnished flat as a cat, eats food, catches mice, and must choose to befriend or fight a rival cat that enters through the cat flap. The same cat flap leads out to a yard, up an outside staircase and into a second flat, with four puzzles and thirteen unusual nap spots along the way. Being a cat is rewarded too: nine things sit too near an edge and can be batted off, and three scratching posts set off the zoomies. A round is an 8-minute score attack with a 600-point target.
 
 Detailed requirements and scenarios: `openspec/specs/cat-simulator/spec.md`.
 
@@ -17,10 +17,12 @@ Detailed requirements and scenarios: `openspec/specs/cat-simulator/spec.md`.
 - [x] Game rules covered by automated tests; critical flows covered by browser scenarios
 - [x] The cat walks from the home flat to the upstairs flat and back with no teleports, on desktop and touch
 - [x] Puzzles are solvable, explain themselves, and cannot be farmed; nap spots pay once each
+- [x] Knocking things off and scratching work with the one action control on desktop and touch, explain themselves, and pay once each
+- [x] A first-time player is told how to look, walk, jump and act; look speed, inverted look and a left-handed touch layout can be set and are remembered
 
 ## Scope
 
-**In:** home flat (living room, kitchen, bedroom), yard with outside stairs, upstairs flat (hall, galley kitchen, living room, bathroom, two bedrooms, inside stairs to a closed front door), two working cat flaps, jumping and climbing, 16 food items, roaming mice on both floors, one rival encounter with two branches, four puzzles, 13 nap spots, exploration bonuses, scoring with combos, time-of-day lighting, HUD, synthesised sound, haptics, best-score memory.
+**In:** home flat (living room, kitchen, bedroom), yard with outside stairs, upstairs flat (hall, galley kitchen, living room, bathroom, two bedrooms, inside stairs to a closed front door), two working cat flaps, jumping and climbing, 16 food items, roaming mice on both floors, one rival encounter with two branches, four puzzles, 13 nap spots, nine things to knock off ledges, three scratching posts and the zoomies, first-play coach tips, comfort settings, exploration bonuses, scoring with combos, time-of-day lighting, HUD, synthesised sound, haptics, best-score memory.
 
 **Out:** the rival leaving the home flat, opening doors, the street beyond the front door, saving mid-round, multiplayer, gamepad, real 3D model/audio assets, deployment.
 
@@ -44,6 +46,10 @@ Detailed requirements and scenarios: `openspec/specs/cat-simulator/spec.md`.
 | FR14 | Gary, the upstairs cat: cannot be fought, rolls over when nudged, rights himself | `src/game/gary.js`, `src/render/gary-*.js` |
 | FR15 | Five gifts to find, carry one at a time and give to Gary; each scores once on delivery | `src/game/gary.js`, `src/game/layout/spots.js` |
 | FR16 | World map covering most of the small upstairs bedroom's west wall | `src/game/layout/upper-bedrooms.js` |
+| FR17 | Nine things to knock off ledges; each falls and scores once, bonus for all | `src/game/mischief.js`, `src/game/layout/spots.js`, `src/render/mischief-props.js` |
+| FR18 | Three scratching posts; three rakes start a ten-second speed burst (zoomies) | `src/game/mischief.js` |
+| FR19 | First-play coach tips, one at a time, cleared by doing | `src/ui/coach.js` |
+| FR20 | Comfort settings: look speed, inverted look, left-handed touch layout, tips; remembered | `src/ui/settings.js`, `src/ui/settings-panel.js` |
 
 ## Non-Functional
 
@@ -56,8 +62,8 @@ Detailed requirements and scenarios: `openspec/specs/cat-simulator/spec.md`.
 
 | Level | Tool | What it covers |
 | --- | --- | --- |
-| Unit | Vitest | Physics, navigation, mice, rival, scoring, feedback text, world geometry (doorways, stairs, flaps, reachable furniture, food and nap spots), naps, puzzles |
-| Integration | Vitest | Whole-game rules through `updateGame()`: eating, hunting, both rival branches, round end; an on-foot expedition out of the flap, up the stairs, through every upstairs room, down to the front door and home again; Biscuit waiting by the flap while the cat is out, then both choices face to face; all four puzzles solved on foot from the start with control input only, over several seeds |
-| Scenario | Playwright (Chromium, software WebGL) | Desktop: start, WASD/mouse/arrow look, jump, furniture, eat, catch, pause, cat flap, befriend, fight (win and getting hit), game over, replay, best score; keyboard-and-mouse walk following the red dot out of the flap, up the stairs, into the upstairs flat and home; every upstairs doorway and the inside stairs; sofa jump upstairs; naps (score once, repeat, interrupted, ordinary floor); mugs, dance mat and yarn puzzles; the same three reached and solved on foot from the Play button with no teleport; Biscuit waiting by the flap for a cat in the yard; pause notebook. Mobile (Pixel 7 profile, portrait and landscape): layout, touch targets, two-finger move + look, jump/action buttons, choice, pause, replay; two-thumb walk out of the flap, upstairs and back out; nap button; bat button |
+| Unit | Vitest | Physics, navigation, mice, rival, scoring, feedback text, world geometry (doorways, stairs, flaps, reachable furniture, food and nap spots), naps, puzzles, mischief (reach, one-off rewards, placement of every knockable and post), zoomies speed, coach lessons, settings clamping |
+| Integration | Vitest | Whole-game rules through `updateGame()`: eating, hunting, both rival branches, round end; an on-foot expedition out of the flap, up the stairs, through every upstairs room, down to the front door and home again; Biscuit waiting by the flap while the cat is out, then both choices face to face; all four puzzles solved on foot from the start with control input only, over several seeds; the coffee-table remote knocked off and the cat tree scratched on foot from the start, over several seeds |
+| Scenario | Playwright (Chromium, software WebGL) | Desktop: start, WASD/mouse/arrow look, jump, furniture, eat, catch, pause, cat flap, befriend, fight (win and getting hit), game over, replay, best score; keyboard-and-mouse walk following the red dot out of the flap, up the stairs, into the upstairs flat and home; every upstairs doorway and the inside stairs; sofa jump upstairs; naps (score once, repeat, interrupted, ordinary floor); mugs, dance mat and yarn puzzles; the same three reached and solved on foot from the Play button with no teleport; Biscuit waiting by the flap for a cat in the yard; pause notebook; from the Play button with keys only: onto the coffee table, eat, knock the remote off; scratch the cat tree three times and outrun a sprint; coach tips cleared one by one with real input and staying off after a reload; look speed and inverted look measured from mouse movement, set by keyboard, remembered. Mobile (Pixel 7 profile, portrait and landscape): layout, touch targets, two-finger move + look, jump/action buttons, choice, pause, replay; two-thumb walk out of the flap, upstairs and back out; nap button; bat button; two-thumb walk to the cat tree, three taps to scratch, zoomies; Knock off button; coach tip wording and fit; left-handed layout (positions, 44 px targets, no overlap, two-thumb play, remembered) in portrait and landscape |
 
 Not verified: physical phones, Safari, Firefox, real GPUs, sound output (the audio code runs, but nothing listens to it in tests).

@@ -191,7 +191,7 @@ export function createHud() {
     set.puzzles(`${game.stats.puzzlesSolved}/4`);
     set.naps(`${game.stats.napsTaken}/${game.naps.spots.length}`);
     set.knocks(`${game.mischief.knocked}/${game.mischief.items.length}`);
-    set.zoomies(game.zoomies > 0 ? `💨 Zoomies ${Math.ceil(game.zoomies)}s` : '');
+    set.zoomies(game.zoomies > 0 ? `💨 ${Math.ceil(game.zoomies)}s` : '');
     set.zooming(game.zoomies > 0);
     set.combo(score.combo >= 1 ? `🔥 Next ×${comboMultiplier(score.combo + 1)}` : '');
     set.boost(game.boost > 0 ? `👑 Double points ${Math.ceil(game.boost)}s` : '');

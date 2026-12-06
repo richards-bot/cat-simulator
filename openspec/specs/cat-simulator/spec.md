@@ -178,6 +178,36 @@ The world SHALL contain gifts the cat can find, pick up, carry one at a time and
 - WHEN Biscuit lands a swipe
 - THEN the gift goes back to where it was found and can be fetched again
 
+### Requirement: Mischief — knocking things off
+The world SHALL contain things left near an edge (nine: five at home, one in the yard, three upstairs) that the cat can bat off with the action control while standing on the same surface. Each SHALL fall once, stay on the floor, and score once, with a one-off bonus for the full set. Food in reach is eaten first. During the fight with Biscuit the action control SHALL remain a pounce.
+
+#### Scenario: Knock it off
+- GIVEN the cat has jumped onto the coffee table beside the TV remote
+- WHEN it uses the action control
+- THEN the remote falls to the floor, its points are awarded once, and the count on the HUD goes up
+
+#### Scenario: No farming
+- GIVEN a thing has been knocked off
+- THEN the action control beside it is an ordinary pounce again and pays nothing more
+
+### Requirement: Scratching and the zoomies
+The world SHALL contain scratching posts (the cat tree, a fence post, the arm of the upstairs sofa). Three uses of the action control beside one SHALL start the zoomies: a ten-second burst of extra speed, shown on the HUD. A post SHALL pay once per round and rest for a while after each burst. While a post is resting, during the fight with Biscuit, or with a mouse close enough to chase, the action control SHALL remain a pounce.
+
+#### Scenario: Zoomies
+- GIVEN the cat stands at the cat-tree post
+- WHEN it scratches three times
+- THEN it moves faster than a sprint for ten seconds, and is told when it wears off
+
+### Requirement: First-play coaching
+A new player SHALL be shown one short tip at a time (look, walk, jump, action), worded for the device in use, each cleared by doing what it says. Once all are done the tips SHALL stay off on later visits until asked for again.
+
+### Requirement: Comfort settings
+The start and pause screens SHALL offer look speed (0.5× to 2×), inverted up/down look, a left-handed touch layout and the tips switch, usable by keyboard and by touch, and remembered in the browser. They SHALL NOT affect scoring.
+
+#### Scenario: Left-handed phone
+- GIVEN the left-handed layout is chosen
+- THEN the joystick is under the right thumb and the buttons under the left, nothing overlaps, and two-thumb play works as before
+
 ### Requirement: World map
 The small upstairs bedroom SHALL have a world map that covers most of its west wall.
 

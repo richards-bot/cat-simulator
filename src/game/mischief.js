@@ -28,16 +28,21 @@ function nearest(player, things, reach, heightTolerance, usable) {
   return best;
 }
 
+const mouseNearby = (g) =>
+  g.mice.some((mouse) => Math.abs(mouse.y - g.player.y) < 1 && Math.hypot(mouse.x - g.player.x, mouse.z - g.player.z) < SCRATCH.huntRadius);
+
 /**
  * What the action control would do with the mischief in reach, or null:
  * { kind: 'knock', item } | { kind: 'scratch', post }.
  */
 export function mischiefOption(g) {
   const { player, mischief } = g;
+  // Paws on the surface, and never during the fight: every press then has to stay a pounce.
+  if (!player.onGround || g.rival.state === 'fight') return null;
   const item = nearest(player, mischief.items, MISCHIEF.reach, MISCHIEF.heightTolerance, (thing) => !thing.down);
   if (item) return { kind: 'knock', item };
-  // Mid-zoomies the paws are busy, and a freshly raked post is left alone: pounces stay pounces.
-  if (g.zoomies > 0 || !player.onGround) return null;
+  // Mid-zoomies the paws are busy, a freshly raked post is left alone, and a mouse comes first.
+  if (g.zoomies > 0 || mouseNearby(g)) return null;
   const post = nearest(player, mischief.posts, SCRATCH.reach, SCRATCH.heightTolerance, (thing) => thing.cooldown <= 0);
   return post ? { kind: 'scratch', post } : null;
 }

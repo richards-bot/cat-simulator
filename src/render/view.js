@@ -135,6 +135,7 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     const nearHome = zone === 'home' || (zone === 'yard' && x > YARD_MIDLINE);
     world.zones.home.visible = nearHome;
     world.zones.upper.visible = !nearHome;
+    mischief.showZones(nearHome);
   }
 
   /** Moves the day along and keeps the sun, its shadow and the lamp pool centred on the cat. */

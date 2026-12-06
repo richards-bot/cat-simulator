@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 
+import { zoneAt } from '../game/layout/index.js';
 import { materialFor } from './materials.js';
 import { createGlyphTexture } from './textures.js';
 
 const HINT_RANGE = 4.5;
 const FALL_TIME = 0.6;
 const SHOVE = 0.5;
+const HINT_CLEAR = 0.9;
 const HINT_LEAN = 0.16;
 // Above the cat tree's lowest platform and the arm of the sofa, so neither can hide the mark.
 const HINT_HEIGHT = 0.72;
@@ -95,9 +97,10 @@ export function createMischiefProps(scene, effects) {
 
   function reset(game) {
     scene.remove(root);
-    // Sprites share one geometry between them, so only the meshes' own are freed.
+    // Sprites share one geometry between them, so only the meshes' own are freed; each sprite owns its material.
     root.traverse((node) => {
       if (node.isMesh) node.geometry.dispose();
+      else if (node.isSprite) node.material.dispose();
     });
     root = new THREE.Group();
     scene.add(root);
@@ -107,7 +110,7 @@ export function createMischiefProps(scene, effects) {
       // Already-fallen things (there are none at the start of a round) would lie where they landed.
       model.fall = item.down ? 1 : 0;
       root.add(model.group, hint);
-      return { ...model, hint };
+      return { ...model, hint, upstairs: zoneAt(item.x) === 'upper' };
     });
     posts = game.mischief.posts.map(() => {
       const hint = buildHint(clawTexture, '#d7263d', 0.15);
@@ -116,7 +119,8 @@ export function createMischiefProps(scene, effects) {
     });
   }
 
-  const near = (player, thing) => Math.hypot(thing.x - player.x, thing.z - player.z) < HINT_RANGE && Math.abs(thing.y - player.y) < 1.6;
+  const flat = (player, thing) => Math.hypot(thing.x - player.x, thing.z - player.z);
+  const near = (player, thing) => flat(player, thing) < HINT_RANGE && Math.abs(thing.y - player.y) < 1.6;
 
   function syncItem(item, model, player, time, dt, index) {
     const wasFalling = model.fall < 1;
@@ -133,7 +137,8 @@ export function createMischiefProps(scene, effects) {
       effects.burst(x, y + 0.03, z, { glyph: 'dot', colors: [item.hex, '#fffaf0'], count: 10, speed: 1.3, lift: 1.1, size: 0.035, life: 0.6 });
       effects.burst(x, y + 0.05, z, { glyph: 'puff', colors: ['#fffaf0'], count: 3, lift: 0.3, gravity: 0.5, speed: 0.6, size: 0.07, life: 0.4 });
     }
-    model.hint.visible = !item.down && near(player, item);
+    // Up close the prompt takes over, and a marker that near would fill the view.
+    model.hint.visible = !item.down && near(player, item) && flat(player, item) > HINT_CLEAR;
     if (!model.hint.visible) return;
     model.hint.position.set(item.x, item.y + 0.24 + Math.abs(Math.sin(time * 3 + index)) * 0.05, item.z);
     model.hint.material.opacity = 0.75 + Math.sin(time * 6 + index) * 0.2;
@@ -157,6 +162,10 @@ export function createMischiefProps(scene, effects) {
   return {
     reset,
     sync,
+    /** Draws the upstairs things only when the upstairs flat itself is drawn (see view.showZones). */
+    showZones(nearHome) {
+      for (const model of items) model.group.visible = model.upstairs !== nearHome;
+    },
     /** Sisal dust where the claws went in. */
     rake(post) {
       effects.burst(post.x, post.y + 0.3, post.z, { glyph: 'dot', colors: [SISAL, '#fffaf0'], count: 7, speed: 0.8, lift: 0.6, gravity: 3, size: 0.03, life: 0.5 });

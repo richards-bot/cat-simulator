@@ -9,7 +9,8 @@ export function normalizeSettings(raw) {
   const speed = Number(source.lookSpeed);
   const clamped = Number.isFinite(speed) ? Math.max(LOOK_SPEED.min, Math.min(LOOK_SPEED.max, speed)) : DEFAULT_SETTINGS.lookSpeed;
   return {
-    lookSpeed: Math.round(clamped / LOOK_SPEED.step) * LOOK_SPEED.step,
+    // Snapped to the slider's steps (tenths), without the float dust a multiply would leave.
+    lookSpeed: Math.round(clamped * 10) / 10,
     invertLook: source.invertLook === true,
     leftHanded: source.leftHanded === true,
     tips: source.tips !== false,

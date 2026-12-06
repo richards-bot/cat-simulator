@@ -156,11 +156,20 @@ export const GARY = Object.freeze({
   hoardSpread: 0.5,
 });
 
-// Things left near an edge. A cat on the same surface can bat each one off, once.
+// Things left near an edge. A cat standing on the same surface can bat each one off, once.
 export const MISCHIEF = Object.freeze({ reach: 0.7, heightTolerance: 0.25, points: 10, allKnockedBonus: 40 });
 
 // Scratching posts (official and otherwise). A few good rakes set off the zoomies.
-export const SCRATCH = Object.freeze({ reach: 1, heightTolerance: 0.3, strokes: 3, points: 15, cooldown: 20 });
+export const SCRATCH = Object.freeze({
+  reach: 1,
+  heightTolerance: 0.3,
+  strokes: 3,
+  points: 15,
+  cooldown: 20,
+  // With a mouse this close (nearer than mice let a cat they can see get) the chase is on, and
+  // the action stays a pounce.
+  huntRadius: 1.5,
+});
 
 export const ZOOMIES = Object.freeze({ duration: 10, speedScale: 1.4 });
 

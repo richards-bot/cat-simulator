@@ -8,6 +8,12 @@ import { IDLE, pressAction, wait } from '../helpers/game-bot.js';
 
 const colliders = buildColliders();
 const newGame = () => createGame({ seed: 3, rivalDelay: 9999 });
+/** A game with no mice about, for tests that are about posts rather than prey. */
+const quietGame = () => {
+  const game = newGame();
+  game.mice = [];
+  return game;
+};
 const place = (game, x, y, z) => Object.assign(game.player, { x, y, z, vx: 0, vy: 0, vz: 0, dashX: 0, dashZ: 0, onGround: true });
 const beside = (game, thing) => place(game, thing.x, thing.y, thing.z);
 const ofType = (events, type) => events.filter((event) => event.type === type);
@@ -37,10 +43,14 @@ describe('knocking things off', () => {
     expect(summarize(game)).toMatchObject({ knockedOff: 1, knockTotal: knockSpots.length });
   });
 
-  it('needs the cat up on the same surface, and close', () => {
+  it('needs the cat standing on the same surface, and close', () => {
     const game = newGame();
     const remote = game.mischief.items.find((item) => item.id === 'remote');
     place(game, remote.x, 0, remote.z + 0.5);
+    expect(mischiefOption(game)).toBeNull();
+    // Passing its height in mid-jump is not standing beside it.
+    place(game, remote.x - 0.2, remote.y + 0.1, remote.z);
+    game.player.onGround = false;
     expect(mischiefOption(game)).toBeNull();
     place(game, remote.x - MISCHIEF.reach - 0.05, remote.y, remote.z);
     expect(mischiefOption(game)).toBeNull();
@@ -84,7 +94,7 @@ describe('knocking things off', () => {
 });
 
 describe('where the knockable things are', () => {
-  it.each(knockSpots)('the $name stands on something a cat can stand on, clear of other interactions', (spot) => {
+  it.each(knockSpots)('the $name stands on something a cat can stand on, clear of the red dot, the gifts and the mugs', (spot) => {
     const under = colliders.filter((c) => spot.x > c.x0 && spot.x < c.x1 && spot.z > c.z0 && spot.z < c.z1 && Math.abs(c.y1 - spot.y) < 0.011);
     expect(under.length, 'a surface under it').toBeGreaterThan(0);
     // Somewhere within reach on that surface the cat can really stand: put it there and let physics settle.
@@ -125,7 +135,7 @@ describe('scratching and the zoomies', () => {
   const stand = (game, target) => place(game, target.x + 0.4, target.y, target.z);
 
   it('takes three rakes to finish a post, which pays once and starts the zoomies', () => {
-    const game = newGame();
+    const game = quietGame();
     const tree = post(game);
     stand(game, tree);
     expect(mischiefOption(game)).toEqual({ kind: 'scratch', post: tree });
@@ -144,7 +154,7 @@ describe('scratching and the zoomies', () => {
   });
 
   it('rests a finished post, so the action is a pounce again until it has recovered, and never pays twice', () => {
-    const game = newGame();
+    const game = quietGame();
     const tree = post(game);
     stand(game, tree);
     for (let i = 0; i < SCRATCH.strokes; i += 1) pressAction(game);
@@ -170,15 +180,15 @@ describe('scratching and the zoomies', () => {
       wait(game, 1, { moveZ: 1, sprint: true, yaw: Math.PI / 2 });
       return Math.hypot(game.player.vx, game.player.vz);
     };
-    const calm = newGame();
+    const calm = quietGame();
     expect(topSpeed(calm)).toBeCloseTo(PLAYER.sprintSpeed, 1);
-    const wild = newGame();
+    const wild = quietGame();
     wild.zoomies = ZOOMIES.duration;
     expect(topSpeed(wild)).toBeCloseTo(PLAYER.sprintSpeed * ZOOMIES.speedScale, 1);
   });
 
   it('does not offer a post to a cat in mid-air, on another storey, or already zooming', () => {
-    const game = newGame();
+    const game = quietGame();
     const tree = post(game);
     stand(game, tree);
     game.player.onGround = false;
@@ -191,8 +201,42 @@ describe('scratching and the zoomies', () => {
     expect(mischiefOption(game)).toBeNull();
   });
 
-  it.each(scratchSpots)('the $name can be walked up to: open floor within reach', (spot) => {
+  it('leaves the action as a pounce during a fight, so a swipe at Biscuit beside the cat tree still lands', () => {
+    const game = createGame({ seed: 3, rivalDelay: 0 });
+    const tree = post(game);
+    stand(game, tree);
+    game.mice = [];
+    game.rival.state = 'fight';
+    expect(mischiefOption(game)).toBeNull();
+    // The same goes for anything on a ledge: on the table beside the pepper mill, E still pounces.
+    const pepper = game.mischief.items.find((item) => item.id === 'pepper');
+    for (const food of game.foods) food.eaten = true;
+    place(game, pepper.x, pepper.y, pepper.z);
+    expect(mischiefOption(game)).toBeNull();
+    stand(game, tree);
+    const events = pressAction(game);
+    expect(ofType(events, 'pounce')).toHaveLength(1);
+    expect(ofType(events, 'scratch')).toHaveLength(0);
+    expect(tree.strokes).toBe(0);
+  });
+
+  it('leaves the action as a pounce while a mouse is close enough to chase, and offers the post again once it has gone', () => {
     const game = newGame();
+    const tree = post(game);
+    stand(game, tree);
+    const [mouse] = game.mice;
+    game.mice = [mouse];
+    Object.assign(mouse, { x: tree.x + 0.9, y: 0, z: tree.z + 0.8 });
+    expect(mischiefOption(game)).toBeNull();
+    Object.assign(mouse, { x: tree.x + SCRATCH.huntRadius + 0.6, z: tree.z });
+    expect(mischiefOption(game)?.post).toBe(tree);
+    // A mouse on the other storey is no distraction.
+    Object.assign(mouse, { x: tree.x + 0.5, y: 3, z: tree.z });
+    expect(mischiefOption(game)?.post).toBe(tree);
+  });
+
+  it.each(scratchSpots)('the $name can be walked up to: open floor within reach', (spot) => {
+    const game = quietGame();
     const reachable = [0, 1, 2, 3, 4, 5, 6, 7].some((i) => {
       const angle = (i * Math.PI) / 4;
       place(game, spot.x + Math.cos(angle) * 0.4, spot.y, spot.z + Math.sin(angle) * 0.4);

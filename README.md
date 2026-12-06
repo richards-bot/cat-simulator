@@ -38,6 +38,8 @@ npm run preview    # serves dist/ locally (default http://localhost:4173)
 | Solve a puzzle (four of them) | 90 – 100 each, +100 for all four |
 | Find an unusual nap spot | 5 each, once |
 | Nap in it | 15 – 30 each, once; +100 for all thirteen |
+| Knock something off a ledge (nine of them) | 10 each, once; +40 for all nine |
+| Scratch a post three times (three posts) | 15 each, once — and the zoomies |
 
 The dark pill under the clock is your nose: it points at the nearest snack and tells you if it is above or below you. Mice cannot see a cat that is perched well above them, and they freeze for a beat before running.
 
@@ -67,6 +69,12 @@ No puzzle can be lost or made unsolvable, and none pays twice.
 
 Thirteen unusual places are worth sleeping in — a cardboard box, the top of the fridge, a sink, someone's keyboard… A spot twinkles faintly until you find it. Stand in it and press `Q` (or the 💤 button): stay still for two and a half seconds and it scores. Each spot pays once to find and once to nap in; napping there again, or on any ordinary bit of floor, is free but worth nothing. Moving cuts a nap short.
 
+### Mischief
+
+Nine things have been left too near an edge: a TV remote on the coffee table, a cactus on the windowsill, a pepper mill, a pot of pens, a glass of water, a watering can in the yard, and three more upstairs. Jump up beside one (an orange ▼ bobs over it when you are near) and press the action control to bat it off. Each one falls once and stays on the floor. If there is food within reach you eat that first, and during the fight with Biscuit the button stays a pounce.
+
+The cat tree at home, a fence post in the yard and the arm of the upstairs sofa can be scratched: three presses beside one give you **the zoomies**, ten seconds of extra speed. A post needs twenty seconds' rest before it works again, pays points only the first time, and is ignored while a mouse is close enough to chase. The pause screen lists what is still on a ledge and which posts you have not tried.
+
 ### Gary
 
 **Gary** lives in the upstairs flat, on the round rug in the small bedroom under the enormous world map. He is fat, ginger, asleep, and has no interest in fighting anybody: there is no way to hurt him or be hurt by him.
@@ -95,13 +103,17 @@ About 45 seconds in, **Biscuit** comes through the cat flap in the back door. Wh
 | Look | Mouse — click the view to capture it. Or `←` `→`, `PgUp` `PgDn` | Right thumb: drag anywhere |
 | Run | Hold `Shift` | Push the joystick all the way |
 | Jump | `Space` | **Jump** button |
-| Eat / bat / carry / pounce | `E`, `F`, `Enter` or left click | **Pounce** button (turns into **Eat** next to food, **Bat** next to a mug, **Pick up** at a gift, **Give** or **Nudge** beside Gary) |
+| Eat / bat / scratch / carry / pounce | `E`, `F`, `Enter` or left click | **Pounce** button (turns into **Eat** next to food, **Bat** next to a mug, **Knock off** beside something on a ledge, **Scratch** at a post, **Pick up** at a gift, **Give** or **Nudge** beside Gary) |
 | Nap | `Q` or `Z` | 💤 button (glows at a nap spot) |
 | Pause | `P` or `Esc` | ⏸ button |
 | Sound on / off | `M` | 🔊 button |
 | Befriend / fight | `B` / `F`, or click | Tap |
 
 Movement and looking use separate fingers, so you can do both at once. The game is fully playable from the keyboard alone.
+
+The first time you play, a tip line teaches looking, walking, jumping and the action control one at a time; each tip goes away when you do what it says, and they stay off afterwards.
+
+**Comfort settings** (a fold-away panel on the start and pause screens, remembered in the browser): look speed from 0.5× to 2×, inverted up/down look, a left-handed touch layout that puts the joystick under the right thumb, and a switch to show the tips again.
 
 ### URL options
 
@@ -175,7 +187,9 @@ The Playwright scenarios build with `VITE_TEST_HOOK=1`, exposing `window.__catSi
 - Walls do not cast shadows, so rooms are lit evenly; only furniture and the cat's surroundings near the player are shadowed.
 - The upstairs layout is one reading of a written description — the assumptions are listed in `docs/DECISIONS.md` (ADR-008).
 - In software rendering (as used by the automated browser tests) the first frame after pressing Play can take about a second.
-- No gamepad support, no saved games (only the best score), no audio files or music.
+- Things knocked off a ledge do not bounce, roll or break, and cannot be put back; you walk through them on the floor.
+- The left-handed layout moves the joystick and the three action buttons only; pause and mute stay top right.
+- No gamepad support, no saved games (only the best score and comfort settings), no audio files or music.
 
 ## About this repository
 

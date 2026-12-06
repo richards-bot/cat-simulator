@@ -226,6 +226,27 @@ The walker (`tests/helpers/touch-route.js`, hands in `tests/scenarios/touch-walk
 ### Consequences
 Touch walks take more game time (about 46–49 s for the stair route) but less wall-clock time under load, because fewer protocol round trips are needed. On one CPU with two workers the hands were measured up to 0.4 s of game time late; the walker is tested to twice that. The keyboard walker still decides while moving and still accepts brushing past a waypoint; it has not failed on CI, and was left alone.
 
+## ADR-014: Mischief shares the action control; comfort settings live outside the game rules
+
+**Date:** 2026-12-05 | **Status:** Accepted
+
+### Context
+A polish pass asked for more cat-like things to do, clearer guidance for new players and more comfortable controls on phone and desktop, without disturbing Biscuit, Gary, the puzzles, naps or the world, and without new performance cost.
+
+### Decision
+Knocking things off ledges and scratching posts are one module (`src/game/mischief.js`) that follows ADR-011: a single `mischiefOption()` is read by both the rules and the prompt, and the action order is eat, mug, Gary or gift, knock, scratch, pounce. A thing can only be batted by a cat standing on the surface it stands on (paws down, 0.25 m height tolerance), so nothing on a table can swallow a pounce made from the floor or be clipped in mid-jump. A unit test keeps every knockable further from the red dot's stops, the gifts and the mugs than the two reaches added together, and checks each one stands on a real surface with standing room beside it and open air beyond its edge. No furniture was added or moved: knockables are not colliders and the posts are existing furniture, so the navigation grids, and therefore the seeded behaviour of mice and Biscuit, are unchanged. Rewards follow ADR-009: each thing once, each post once, one bonus.
+
+A finished post rests for 20 s and gives nothing while the zoomies last, so beside a post the action is a pounce again after at most three presses. Neither knocking nor scratching is offered during the fight with Biscuit, so a swipe at him beside the cat tree or from a table is always a swipe; and a post is not offered while a mouse is within 1.5 m, closer than a mouse lets a cat it can see come, so a chase past the cat tree is never interrupted. (Both rules came out of the second-pass review.) The zoomies multiply walking and sprinting speed by 1.4 for 10 s; nothing else changes.
+
+Coach tips (`src/ui/coach.js`) and settings (`src/ui/settings.js`) are pure and unit-tested, and sit in `src/ui/` because they are about the player's hands, not the cat. Look speed and inversion are applied in one place, `controls.look.turn`, so mouse, arrow keys and touch all obey them; the defaults leave every gesture numerically unchanged. The left-handed layout is CSS only (a class on `<body>`). Finishing the lessons switches the tips setting off, so the checkbox always says what will happen; ticking it starts them again.
+
+The quest line was left as it was (hidden once the red dot is caught). Pointing it at the nearest knockable was tried and removed: it overturned an existing acceptance scenario and added a permanent HUD row on phones for little gain over the markers, the first-knock toast and the pause notebook.
+
+### Consequences
+One new HUD chip (knocked-off count) plus a short zoomies chip; in landscape the fixed counters are kept on one line each so six fit above the joystick. On sideways phones the coach tip sits under the pause button, the only free corner in either hand. Rendering adds nine small models, twelve sprites and a CSS-only speed-streak overlay; no lights, no per-frame allocation. The pause notebook grew from six lines to eight, and the expedition scenario's count was updated to match.
+
+Not done: the left-handed layout does not move the pause and mute buttons; there is no hold-to-run toggle or text-size setting. On a sideways phone in the left-handed layout the chip column can reach the nap button if the zoomies, combo, friend and carry chips all show at once (drawn over each other only; taps still land).
+
 ## Quick Reference
 
 | ADR | Title | Status | Date |
@@ -243,3 +264,4 @@ Touch walks take more game time (about 46–49 s for the stair route) but less w
 | 011 | Gary is an action-button character, not a second rival | Accepted | 2026-12-05 |
 | 012 | The world map is sized from the wall, and checked on screen | Accepted | 2026-12-05 |
 | 013 | Touch walks stop, look and stride; arrival means standing still | Accepted | 2026-12-05 |
+| 014 | Mischief shares the action control; comfort settings live outside the game rules | Accepted | 2026-12-05 |

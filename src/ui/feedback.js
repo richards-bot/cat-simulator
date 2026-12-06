@@ -4,6 +4,7 @@ import { garyOption } from '../game/gary.js';
 import { mischiefOption } from '../game/mischief.js';
 import { currentSpot } from '../game/naps.js';
 import { mugInReach, mugOrder } from '../game/puzzles/mugs.js';
+import { MISCHIEF_DESCRIBERS } from './feedback-mischief.js';
 
 const PUZZLE_TITLES = { dot: 'Red dot', mugs: 'Knock it off', melody: 'Meow-sic', yarn: 'Yarn' };
 const PUZZLE_TOASTS = {
@@ -23,12 +24,6 @@ const FLOP_QUIPS = [
   `🙃 Belly up again. ${GARY.name} considers getting up. ${GARY.name} decides against it, for now.`,
   `🙃 ${GARY.name} would like it noted that he was already lying down.`,
   '🙃 He may actually be enjoying this.',
-];
-const CRASH_QUIPS = [
-  'It was too near the edge. Everyone agrees.',
-  'Gravity still works. Good to know.',
-  'You watch it all the way down. Fascinating.',
-  'The humans will blame the wind.',
 ];
 const orderText = (order) => order.map((mug) => `${mug.emoji} ${mug.color}`).join(' → ');
 
@@ -219,35 +214,7 @@ const DESCRIBERS = {
     toast: `💝 ${GARY.name} has everything a cat could want. He gives you one very slow blink — the highest honour there is.`,
     sound: 'fanfare',
   }),
-  itemKnocked: ({ item, award, count, total }) => ({
-    popup: `+${award.points} ${item.emoji} Knocked off: ${item.name} ${count}/${total}`,
-    tone: 'good',
-    toast: count === 1 ? `🐾 ${CRASH_QUIPS[0]} ${total - 1} more things are sitting too near an edge.` : `🐾 ${CRASH_QUIPS[(count - 1) % CRASH_QUIPS.length]}`,
-    sound: 'smash',
-    vibrate: 30,
-    paws: 'swipe',
-  }),
-  allKnocked: ({ award }) => ({
-    popup: `+${award.points} 😼 Nothing left on a ledge!`,
-    tone: 'good',
-    toast: '😼 Every last thing is on the floor, where it belongs. Agent of chaos.',
-    sound: 'fanfare',
-  }),
-  scratch: ({ strokes, total }) => ({
-    popup: strokes < total ? `🐾 Scratch! ${strokes}/${total}` : undefined,
-    tone: 'good',
-    sound: 'scratch',
-    vibrate: 18,
-    paws: 'swipe',
-  }),
-  zoomies: ({ post, award, seconds }) => ({
-    popup: award ? `+${award.points} 💨 Zoomies!` : '💨 Zoomies!',
-    tone: 'good',
-    toast: `💨 Claws sharp after the ${post.name} — you have the zoomies! Extra speed for ${seconds} seconds.`,
-    sound: 'zoom',
-    vibrate: [20, 30, 20, 30, 60],
-  }),
-  zoomiesEnd: () => ({ toast: '😮‍💨 The zoomies have passed. Dignity restored.' }),
+  ...MISCHIEF_DESCRIBERS,
   giftDropped: ({ gift }) => ({
     popup: 'Dropped the gift!',
     tone: 'bad',
@@ -325,24 +292,9 @@ function garyHint(game) {
   return null;
 }
 
-/** With the red dot caught, the quest line points at the nearest thing still waiting to be knocked off. */
-function mischiefHint(game) {
-  const { player } = game;
-  let best = null;
-  for (const item of game.mischief.items) {
-    if (item.down) continue;
-    const distance = Math.hypot(item.x - player.x, item.z - player.z, item.y - player.y);
-    if (!best || distance < best.distance) best = { item, distance };
-  }
-  if (!best) return null;
-  const { item, distance } = best;
-  return { text: `🏺 Knock off the ${item.name} · ${Math.max(1, Math.round(distance))} m${storeyHint(item.y - player.y)}`, target: item };
-}
-
 /**
  * The puzzle the cat is at, described for the HUD: { text, target } where `target` (if set) is
- * a point for the compass arrow. Falls back to the red dot, which is always worth chasing, and
- * after that to whatever is left to knock off a ledge.
+ * a point for the compass arrow. Falls back to the red dot, which is always worth chasing.
  */
 export function questHint(game) {
   const { player, puzzles } = game;
@@ -367,7 +319,7 @@ export function questHint(game) {
     const rise = dot.y - player.y;
     return { text: `🔴 Red dot · ${distance} m${storeyHint(rise)}`, target: dot };
   }
-  return mischiefHint(game);
+  return null;
 }
 
 /** Lines for the pause screen: where things stand and what is left to look for. */

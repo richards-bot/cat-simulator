@@ -1,0 +1,139 @@
+/* Notification rail: warnings, messages and score lines stacked down the left edge. ui/notices.js
+   places it (left, top, width, max-height) in the room the HUD and the touch controls leave; the
+   values here only hold until the first measurement. */
+.notice-rail {
+  position: fixed;
+  left: calc(10px + var(--safe-left));
+  top: 32%;
+  width: min(320px, 62vw);
+  max-height: 30%;
+  /* Read back by the script: the safe-area insets, resolved to pixels. */
+  scroll-padding: 0 0 var(--safe-bottom) var(--safe-left);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  /* Never scrolls and never spills onto a control; the padding leaves room for the cards' shadows. */
+  overflow: hidden;
+  padding: 0 4px 5px 0;
+}
+
+.alerts,
+.toasts,
+.popups {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.alerts:empty,
+.toasts:empty,
+.popups:empty {
+  display: none;
+}
+
+.toast {
+  max-width: 100%;
+  padding: 6px 12px;
+  font-size: clamp(0.88rem, 3.2vw, 1rem);
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: var(--cream);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  animation: toast-in 0.25s ease-out;
+}
+
+/* Warnings that cannot wait: same card, unmistakable colours. */
+.toast-urgent {
+  color: #fff;
+  background: var(--red);
+}
+
+.popups {
+  padding-left: 3px;
+}
+
+.popup {
+  max-width: 100%;
+  font-size: clamp(1rem, 3.8vw, 1.3rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  color: #fff;
+  -webkit-text-stroke: 4px var(--ink);
+  paint-order: stroke fill;
+  transform-origin: 0 50%;
+  animation: popup-feed 1.8s ease-out forwards;
+}
+
+.popup-good {
+  color: var(--yellow);
+}
+
+.popup-bad {
+  color: #ff8585;
+}
+
+.popup-friend {
+  color: #ffc2d6;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(-16px) scale(0.95); }
+}
+
+@keyframes popup-feed {
+  0% { opacity: 0; transform: translateX(-14px) scale(0.8); }
+  12% { opacity: 1; transform: translateX(0) scale(1.12); }
+  24% { transform: scale(1); }
+  78% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+
+@media (max-height: 460px) {
+  .toast { padding: 4px 10px; font-size: 0.85rem; }
+  .popup { font-size: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+  .popup { animation-name: popup-feed-reduced; }
+  @keyframes popup-feed-reduced {
+    0%, 80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+}
+
+/* --- Litter tray ---------------------------------------------------------------------------- */
+
+.chip-tummy {
+  white-space: nowrap;
+  background: #ffe9c7;
+  animation: bump 0.3s ease-out;
+}
+
+/* Mid-business: the eyes narrow in concentration and the paws tremble with the effort. */
+.hud.is-straining .eyelids i {
+  height: 17%;
+}
+
+.hud.is-straining .prompt {
+  animation: none;
+}
+
+.hud.is-straining .paws {
+  animation: strain 0.14s ease-in-out infinite alternate;
+}
+
+@keyframes strain {
+  from { margin-left: -2px; }
+  to { margin-left: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud.is-straining .paws { animation: none; }
+}

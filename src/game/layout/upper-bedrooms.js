@@ -1,4 +1,4 @@
-import { ball, box, boxAt, chair, cone, cyl, table, windowX, windowZ } from './helpers.js';
+import { ball, box, boxAt, chair, cone, cyl, litterTray, table, windowX, windowZ } from './helpers.js';
 
 // The two messy bedrooms upstairs, written at floor level (y = 0).
 const PINE = '#d9b77f';
@@ -175,6 +175,8 @@ function smallBedroom() {
     boxAt(-16.7, 1.0, 0.1, 0.1, 0.1, 0.2, '#f2c14e', DECO),
     boxAt(-16.58, 1.04, 0.1, 0.1, 0, 0.1, '#30638e', DECO),
     cyl(-17.9, 0, 0.4, 0.55, 0.012, '#30638e', CLOTH),
+    // Gary's own litter tray, within a short waddle of his rug.
+    ...litterTray(-16.75, 1.55, 0.55, 0.75, '#c8553d'),
     boxAt(-16.41, 1.6, 0.02, 0.7, 1.2, 2.0, '#f28f3b', DECO),
     ...windowZ(-17.3, 2.6, -1, 1.2, 1.1, 1.9),
   ];

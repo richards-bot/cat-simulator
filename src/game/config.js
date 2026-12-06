@@ -173,6 +173,33 @@ export const SCRATCH = Object.freeze({
 
 export const ZOOMIES = Object.freeze({ duration: 10, speedScale: 1.4 });
 
+// Litter trays (and one flower planter). Snacks eaten are what there is to bury, so the supply of
+// food is the limit on how often this can pay.
+export const LITTER = Object.freeze({
+  reach: 0.45,
+  heightTolerance: 0.2,
+  // Snacks it takes before there is any business to do.
+  need: 2,
+  // From here on the HUD stops being polite about it.
+  bursting: 4,
+  goTime: 2.4,
+  // A thumb still on the stick as the cat settles must not count as changing its mind.
+  settleTime: 0.35,
+  cancelStick: 0.25,
+  pointsPerSnack: 4,
+  firstUsePoints: 10,
+  allSpotsBonus: 20,
+  buryKicks: 3,
+  buryPoints: 6,
+  buryWindow: 5,
+  leaveMargin: 0.3,
+  // Left unburied, a spot is out of use until it has aired.
+  whiffTime: 40,
+  zoomTime: 8,
+  digCooldown: 0.6,
+  hintCooldown: 12,
+});
+
 export const EXPLORE = Object.freeze({ zonePoints: 15 });
 
 export const PUZZLE = Object.freeze({

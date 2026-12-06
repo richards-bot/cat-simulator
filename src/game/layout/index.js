@@ -9,7 +9,7 @@ import { upperLivingParts } from './upper-living.js';
 import { UPPER_FLAP, upperCeiling, upperFloors, upperShellParts, upperWalls } from './upper-shell.js';
 import { YARD, yardParts } from './yard.js';
 
-export { dotTrail, foodSpots, garySpot, giftSpots, knockSpots, lamps, melodySpots, mouseHoles, mugSpots, napSpots, scratchSpots, sunbeams, upperMouseHoles, yarnSpots } from './spots.js';
+export { dotTrail, foodSpots, garySpot, giftSpots, knockSpots, lamps, litterSpots, melodySpots, mouseHoles, mugSpots, napSpots, scratchSpots, sunbeams, upperMouseHoles, yarnSpots } from './spots.js';
 export { WORLD_MAP } from './upper-bedrooms.js';
 export { INSIDE_STAIRS, UPPER_ROOMS } from './upper-shell.js';
 export { OUTSIDE_STAIRS, YARD } from './yard.js';

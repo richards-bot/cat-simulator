@@ -1,7 +1,7 @@
 // First-play coaching: one short tip at a time, each cleared by doing the thing it describes.
 const TURN_NEEDED = 0.6;
 const WALK_NEEDED = 1.5;
-const ACTION_EVENTS = new Set(['pounce', 'eat', 'itemKnocked', 'scratch', 'mugKnocked', 'mugWrong', 'giftPicked', 'giftGiven', 'garyFlop']);
+const ACTION_EVENTS = new Set(['pounce', 'eat', 'itemKnocked', 'scratch', 'mugKnocked', 'mugWrong', 'giftPicked', 'giftGiven', 'garyFlop', 'litterStart', 'litterDig']);
 
 export const LESSONS = Object.freeze([
   {

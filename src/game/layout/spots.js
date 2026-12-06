@@ -99,6 +99,16 @@ export const scratchSpots = [
   { id: 'sofa', name: 'arm of the sofa', x: -14.0, y: U, z: -2.83, hint: 'upstairs living room' },
 ];
 
+/**
+ * Where a cat can do its business: two proper trays and one place it really should not.
+ * `kind` picks what gets kicked about ('tray' litter or 'soil'); `quip` is the verdict afterwards.
+ */
+export const litterSpots = [
+  { id: 'tray', kind: 'tray', name: 'litter tray', x: -6.55, y: 0, z: -3.6, hint: 'the corner of your living room, by the bookshelf', quip: 'In the tray, just as the humans hoped.' },
+  { id: 'planter', kind: 'soil', name: 'flower planter', x: -8.3, y: 0.42, z: -4.5, hint: 'out in the yard', quip: 'Right among the flowers. The neighbours will blame a fox.' },
+  { id: 'gary', kind: 'tray', name: 'Gary\u2019s litter tray', x: -16.75, y: U, z: 1.55, hint: 'upstairs, in Gary\u2019s bedroom', quip: 'Gary opens one eye. Gary has seen worse.' },
+];
+
 /** Warm pools of light on the floor (and where the low sun slants in from). Decorative. */
 export const sunbeams = [
   { x: -16.5, y: U, z: -6.75, w: 1.5, d: 1.5, fromZ: -7.6 },

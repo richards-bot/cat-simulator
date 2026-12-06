@@ -91,6 +91,7 @@ export function createScreens(handlers) {
       byId('over-knocked').textContent = `${summary.knockedOff}/${summary.knockTotal}`;
       byId('over-rival').textContent = text.rival;
       byId('over-gary').textContent = text.gary;
+      byId('over-litter').textContent = text.litter;
       byId('over-best').textContent = isNewBest ? `🏆 New best score: ${best}!` : `🏆 Best score: ${best}`;
     },
     fatal(message) {

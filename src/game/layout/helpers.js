@@ -51,6 +51,21 @@ export function partBounds(part) {
   };
 }
 
+/** Litter tray: a shallow plastic tub of litter. Nothing solid, so a cat (or a mouse) walks straight in. */
+export function litterTray(cx, cz, w, d, color) {
+  const deco = { solid: false };
+  const rim = 0.07;
+  const wall = 0.025;
+  return [
+    boxAt(cx, cz, w, d, 0, 0.015, color, deco),
+    boxAt(cx, cz, w - wall * 2, d - wall * 2, 0.015, 0.045, '#d9c7a3', { solid: false, mat: 'fabric' }),
+    boxAt(cx - w / 2 + wall / 2, cz, wall, d, 0.015, rim, color, deco),
+    boxAt(cx + w / 2 - wall / 2, cz, wall, d, 0.015, rim, color, deco),
+    boxAt(cx, cz - d / 2 + wall / 2, w, wall, 0.015, rim, color, deco),
+    boxAt(cx, cz + d / 2 - wall / 2, w, wall, 0.015, rim, color, deco),
+  ];
+}
+
 /** Table top on four legs; cats and mice can pass underneath. */
 export function table(cx, cz, w, d, topY, color, legColor = color) {
   const thickness = 0.05;

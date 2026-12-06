@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createGlyphTexture } from './textures.js';
 
 const POOL_SIZE = 90;
-const GLYPHS = { star: '★', heart: '♥', dot: '●', spark: '✦', puff: '☁', zed: 'Z', note: '♪' };
+const GLYPHS = { star: '★', heart: '♥', dot: '●', spark: '✦', puff: '☁', zed: 'Z', note: '♪', whiff: '~' };
 // Particles stop falling this far below where they started, so they rest on upstairs floors too.
 const MAX_DROP = 0.35;
 

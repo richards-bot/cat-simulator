@@ -1,10 +1,9 @@
 import { RIVAL, ROUND } from '../game/config.js';
 import { comboMultiplier } from '../game/scoring.js';
 import { actionContext, formatTime, nearestScent, promptText, questHint, relativeBearing } from './feedback.js';
+import { LITTER_BUTTONS, tummyChip } from './feedback-litter.js';
+import { createNotices } from './notices.js';
 
-const TOAST_LIFE = 3.6;
-const MAX_TOASTS = 2;
-const MAX_POPUPS = 4;
 const LEVEL_HINT = { up: ' ⬆ up high', down: ' ⬇ below', level: '' };
 const RIVAL_TRACKED_STATES = new Set(['entering', 'waiting', 'choice', 'fight', 'friend']);
 const ACTION_BUTTON = {
@@ -16,6 +15,7 @@ const ACTION_BUTTON = {
   knock: { label: 'Knock off', icon: '🐾' },
   scratch: { label: 'Scratch', icon: '🐾' },
   pounce: { label: 'Pounce', icon: '🐾' },
+  ...LITTER_BUTTONS,
 };
 
 const byId = (id) => document.getElementById(id);
@@ -51,6 +51,7 @@ export function createHud() {
     naps: byId('nap-count'),
     knocks: byId('knock-count'),
     zoomies: byId('zoomies'),
+    tummy: byId('tummy'),
     coach: byId('coach'),
     quest: byId('quest'),
     questArrow: byId('quest-arrow'),
@@ -71,14 +72,13 @@ export function createHud() {
     fightHearts: byId('fight-hearts'),
     fightTimer: byId('fight-timer-fill'),
     prompt: byId('prompt'),
-    popups: byId('popups'),
-    toasts: byId('toasts'),
     paws: byId('paws'),
     flash: byId('hit-flash'),
     actionButton: byId('btn-action'),
     actionIcon: byId('action-icon'),
     actionText: byId('action-text'),
   };
+  const notices = createNotices();
   let touchMode = false;
   let pawPhase = 0;
 
@@ -119,6 +119,11 @@ export function createHud() {
       el.zoomies.textContent = text;
     }),
     zooming: cached((zooming) => el.hud.classList.toggle('is-zooming', zooming)),
+    tummy: cached((text) => {
+      el.tummy.hidden = !text;
+      el.tummy.textContent = text;
+    }),
+    straining: cached((straining) => el.hud.classList.toggle('is-straining', straining)),
     coach: cached((text) => {
       el.coach.hidden = !text;
       el.coach.textContent = text;
@@ -165,6 +170,8 @@ export function createHud() {
     prompt: cached((text) => {
       el.prompt.hidden = !text;
       el.prompt.textContent = text;
+      // The prompt is one of the things the notification rail keeps clear of.
+      notices.layout();
     }),
     action: cached((kind) => {
       const { label, icon } = ACTION_BUTTON[kind];
@@ -193,6 +200,7 @@ export function createHud() {
     set.knocks(`${game.mischief.knocked}/${game.mischief.items.length}`);
     set.zoomies(game.zoomies > 0 ? `💨 ${Math.ceil(game.zoomies)}s` : '');
     set.zooming(game.zoomies > 0);
+    set.tummy(tummyChip(game));
     set.combo(score.combo >= 1 ? `🔥 Next ×${comboMultiplier(score.combo + 1)}` : '');
     set.boost(game.boost > 0 ? `👑 Double points ${Math.ceil(game.boost)}s` : '');
     set.friend(game.rival.state === 'friend');
@@ -236,6 +244,7 @@ export function createHud() {
     set.action(ACTION_BUTTON[context.kind] ? context.kind : 'pounce');
     set.prompt(promptText(context, touchMode));
     set.napping(context.kind === 'napping');
+    set.straining(context.kind === 'going');
     set.napReady(context.kind === 'nap');
   }
 
@@ -257,24 +266,14 @@ export function createHud() {
       updatePaws(game, dt);
     },
     popup(text, tone = 'good') {
-      const popup = document.createElement('div');
-      popup.className = `popup popup-${tone}`;
-      popup.textContent = text;
-      popup.style.top = `${(el.popups.childElementCount % MAX_POPUPS) * 34}px`;
-      popup.addEventListener('animationend', () => popup.remove());
-      el.popups.append(popup);
-      while (el.popups.childElementCount > MAX_POPUPS) el.popups.firstElementChild.remove();
+      notices.popup(text, tone);
     },
-    toast(text) {
-      const toast = document.createElement('div');
-      toast.className = 'toast';
-      toast.textContent = text;
-      toast.style.setProperty('--toast-life', `${TOAST_LIFE}s`);
-      toast.addEventListener('animationend', (event) => {
-        if (event.animationName === 'toast-out') toast.remove();
-      });
-      el.toasts.append(toast);
-      while (el.toasts.childElementCount > MAX_TOASTS) el.toasts.firstElementChild.remove();
+    toast(text, urgent = false) {
+      notices.toast(text, { urgent });
+    },
+    /** Call when the controls move or appear: touch mode, handedness, a screen change. */
+    layout() {
+      notices.layout();
     },
     flash() {
       restartAnimation(el.flash, 'is-active');
@@ -291,11 +290,11 @@ export function createHud() {
       set.coach(text);
     },
     reset() {
-      el.popups.replaceChildren();
-      el.toasts.replaceChildren();
+      notices.clear();
       el.paws.classList.remove('is-swiping', 'is-munching');
       set.napping(false);
       set.zooming(false);
+      set.straining(false);
     },
   };
 }

@@ -1,4 +1,4 @@
-import { ball, boxAt, cone, cyl, table, windowZ } from './helpers.js';
+import { ball, boxAt, cone, cyl, litterTray, table, windowZ } from './helpers.js';
 
 const SOFA = '#3f8f8c';
 const SOFA_DARK = '#347876';
@@ -159,5 +159,8 @@ export const livingRoomParts = [
   ...cardboardBox(),
   ...lamps(),
   ...plant(),
+  // The litter tray, tucked in the corner by the bookshelf with its scoop.
+  ...litterTray(-6.55, -3.6, 0.55, 0.75, '#5c7fa3'),
+  boxAt(-6.85, -3.05, 0.06, 0.2, 0, 0.02, '#e8705f', DECO),
   ...windowZ(-3, 5, -1, 2.0, 1.0, 1.9),
 ];

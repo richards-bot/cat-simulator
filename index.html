@@ -32,6 +32,7 @@
             <span class="chip" title="Nap spots slept in">💤 <span id="nap-count">0/13</span></span>
             <span class="chip" title="Things knocked off ledges">🏺 <span id="knock-count">0/9</span></span>
             <span class="chip chip-zoom" id="zoomies" title="Zoomies: extra speed" hidden></span>
+            <span class="chip chip-tummy" id="tummy" title="Snacks have settled: find a litter tray" hidden></span>
             <span class="chip chip-combo" id="combo" hidden></span>
             <span class="chip chip-boost" id="boost" hidden></span>
             <span class="chip chip-friend" id="friend" hidden>💛 Biscuit is helping</span>
@@ -69,13 +70,17 @@
             <span class="fight-hearts" id="fight-hearts" aria-label="Biscuit health">♥♥♥</span>
             <div class="fight-timer"><div id="fight-timer-fill"></div></div>
           </div>
-          <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
         </div>
+      </div>
+
+      <div class="notice-rail" id="notice-rail">
+        <div class="alerts" id="alerts" role="alert" aria-live="assertive"></div>
+        <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+        <div class="popups" id="popups" aria-hidden="true"></div>
       </div>
 
       <div class="reticle" aria-hidden="true"></div>
       <div class="prompt" id="prompt" hidden></div>
-      <div class="popups" id="popups" aria-hidden="true"></div>
       <div class="paws" id="paws" aria-hidden="true">
         <div class="paw paw-left"><i></i><i></i><i></i></div>
         <div class="paw paw-right"><i></i><i></i><i></i></div>
@@ -199,6 +204,7 @@
         </ul>
         <p id="over-rival" class="rival-line"></p>
         <p id="over-gary" class="rival-line"></p>
+        <p id="over-litter" class="rival-line"></p>
         <p class="best" id="over-best"></p>
         <button id="btn-again" class="big-button" type="button">Play again</button>
       </div>

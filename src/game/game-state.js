@@ -1,6 +1,7 @@
 import { EXPLORE, MOUSE, PLAYER, RIVAL, ROUND, UPPER, ZOOMIES } from './config.js';
 import { createGary, dropGift, garyAction, updateGary } from './gary.js';
-import { buildColliders, flaps, foodSpots, garySpot, giftSpots, knockSpots, mouseHoles, napSpots, scratchSpots, upperMouseHoles, zoneAt } from './layout/index.js';
+import { buildColliders, flaps, foodSpots, garySpot, giftSpots, knockSpots, litterSpots, mouseHoles, napSpots, scratchSpots, upperMouseHoles, zoneAt } from './layout/index.js';
+import { createLitter, digest, interruptLitter, isGoing, litterAction, updateLitter } from './litter.js';
 import { createMouse, updateMouse } from './mice.js';
 import { createMischief, mischiefAction, updateMischief } from './mischief.js';
 import { createNaps, interruptNap, updateNaps } from './naps.js';
@@ -71,6 +72,7 @@ export function createGame(options = {}) {
     puzzles: createPuzzles(createRng(seed ^ PUZZLE_SEED_SALT), colliders),
     gary: createGary(garySpot, giftSpots),
     mischief: createMischief(knockSpots, scratchSpots),
+    litter: createLitter(litterSpots),
     zoomies: 0,
     zone: 'home',
     visited: { home: true, yard: false, upper: false },
@@ -88,6 +90,9 @@ export function createGame(options = {}) {
       garyFlops: 0,
       knockedOff: 0,
       zoomies: 0,
+      litterTrips: 0,
+      litterBuried: 0,
+      litterLeft: 0,
     },
   };
   for (const level of g.levels) {
@@ -117,6 +122,7 @@ function eat(g, food, events) {
   g.player.eatTimer = PLAYER.eatDuration;
   g.stats.foodsEaten += 1;
   events.push({ type: 'eat', food, award: award(g.score, food.points, { boost: g.boost > 0 }) });
+  digest(g, events);
 }
 
 function pounce(g, events) {
@@ -135,9 +141,14 @@ function pounce(g, events) {
 
 function handleAction(g, events) {
   const p = g.player;
+  // Mid-business and while burying, the button belongs to the litter and nothing else.
+  if (g.litter.phase !== 'idle') {
+    litterAction(g, events);
+    return;
+  }
   const food = p.eatTimer <= 0 ? findEdibleFood(g) : null;
   if (food) eat(g, food, events);
-  else if (puzzleAction(g, events) || garyAction(g, events) || mischiefAction(g, events)) p.pounceCooldown = Math.max(p.pounceCooldown, PLAYER.pounceCooldown / 2);
+  else if (puzzleAction(g, events) || garyAction(g, events) || mischiefAction(g, events) || litterAction(g, events)) p.pounceCooldown = Math.max(p.pounceCooldown, PLAYER.pounceCooldown / 2);
   else if (p.pounceCooldown <= 0) pounce(g, events);
 }
 
@@ -197,6 +208,7 @@ function takeHit(g, hit, events) {
   p.onGround = false;
   g.stats.hitsTaken += 1;
   interruptNap(g, events);
+  interruptLitter(g, events);
   dropGift(g, events);
   events.push({ type: 'playerHit', lost: penalize(g.score, RIVAL.hitPenalty) });
 }
@@ -321,6 +333,9 @@ export function summarize(g) {
     knockedOff: g.stats.knockedOff,
     knockTotal: g.mischief.items.length,
     zoomies: g.stats.zoomies,
+    litterTrips: g.stats.litterTrips,
+    litterBuried: g.stats.litterBuried,
+    litterLeft: g.stats.litterLeft,
     zonesVisited: Object.values(g.visited).filter(Boolean).length,
   };
 }
@@ -338,9 +353,11 @@ export function updateGame(g, input, dt) {
   p.pitch = input.pitch;
 
   tickTimers(g, dt, events);
-  const asleep = updateNaps(g, input, dt, events);
+  // A cat that is mid-business neither naps nor wanders off.
+  const busy = updateLitter(g, input, dt, events);
+  const asleep = !busy && updateNaps(g, input, dt, events);
   if (input.action && !asleep) handleAction(g, events);
-  events.push(...stepPlayer(p, g.colliders, asleep ? STILL : movementIntent(g, input), dt));
+  events.push(...stepPlayer(p, g.colliders, asleep || isGoing(g) ? STILL : movementIntent(g, input), dt));
   resolvePounce(g, events);
   updatePuzzles(g, dt, events);
   updateGary(g, dt, events);

@@ -71,6 +71,7 @@ function boot() {
     // Ticking the tips box again starts the lessons over; unticking it silences them at once.
     if (comfort.tips === coach.finished) coach = createCoach({ enabled: comfort.tips });
     hud.coach(appState === 'menu' ? '' : coach.tip(touchMode));
+    hud.layout();
   });
 
   /** Shows the current coaching tip. Once every lesson is learnt the tips setting switches itself off. */
@@ -86,6 +87,7 @@ function boot() {
     hud.setTouchMode(enabled);
     screens.setTouchMode(enabled);
     byId('touch-controls').hidden = !enabled || appState !== 'playing';
+    hud.layout();
   }
 
   function setState(next) {
@@ -94,6 +96,7 @@ function boot() {
     screens.show(next);
     byId('hud').hidden = next === 'menu';
     byId('touch-controls').hidden = !touchMode || next !== 'playing';
+    hud.layout();
     if (next === 'playing') {
       canvas.focus({ preventScroll: true });
       if (!touchMode) controls.requestLock();
@@ -147,7 +150,7 @@ function boot() {
     for (const event of events) {
       const feedback = describeEvent(event);
       if (feedback.popup) hud.popup(feedback.popup, feedback.tone);
-      if (feedback.toast) hud.toast(feedback.toast);
+      if (feedback.toast) hud.toast(feedback.toast, feedback.urgent);
       if (feedback.sound) sfx.play(feedback.sound);
       if (feedback.flash) hud.flash();
       if (feedback.paws) hud.paws(feedback.paws);

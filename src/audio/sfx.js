@@ -123,6 +123,15 @@ export function createSfx({ muted = false } = {}) {
       noise({ filter: 'bandpass', frequency: 900, q: 0.6, duration: 0.45, volume: 0.2, attack: 0.2 });
       notes([392, 523, 659, 784, 1047], 0.06, { type: 'square', duration: 0.1, volume: 0.1 });
     },
+    // A long, wavering effort...
+    strain: () => {
+      for (let i = 0; i < 9; i += 1) tone({ type: 'triangle', from: 150 + i * 9, to: 138 + i * 9, duration: 0.2, volume: 0.1, delay: i * 0.24 });
+    },
+    // ...and the slide-whistle of relief, with a polite little chime.
+    relief: () => {
+      tone({ from: 950, to: 280, duration: 0.38, volume: 0.16 });
+      [784, 1047, 1319].forEach((from, i) => tone({ type: 'triangle', from, duration: 0.22, volume: 0.18, delay: 0.42 + i * 0.09 }));
+    },
     buzz: () => tone({ type: 'sawtooth', from: 150, to: 95, duration: 0.3, volume: 0.22 }),
     birds: () => {
       [0, 0.16, 0.5, 0.62].forEach((delay, i) => tone({ from: 2600 + (i % 2) * 500, to: 3400 - (i % 2) * 400, duration: 0.09, volume: 0.07, delay }));

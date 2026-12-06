@@ -1,9 +1,11 @@
 import { GARY, NAP, PUZZLE, RIVAL, SCRATCH } from '../game/config.js';
 import { findEdibleFood } from '../game/game-state.js';
 import { garyOption } from '../game/gary.js';
+import { litterOption } from '../game/litter.js';
 import { mischiefOption } from '../game/mischief.js';
 import { currentSpot } from '../game/naps.js';
 import { mugInReach, mugOrder } from '../game/puzzles/mugs.js';
+import { LITTER_DESCRIBERS, litterContext, litterLine, litterProgress, litterPrompt } from './feedback-litter.js';
 import { MISCHIEF_DESCRIBERS } from './feedback-mischief.js';
 
 const PUZZLE_TITLES = { dot: 'Red dot', mugs: 'Knock it off', melody: 'Meow-sic', yarn: 'Yarn' };
@@ -31,7 +33,8 @@ const multiplierText = (award) => (award.multiplier > 1 ? ` ×${award.multiplier
 
 /**
  * Maps a game event to player-facing feedback:
- * { popup, tone, toast, sound, vibrate, flash, paws }. Pure, so it is unit-tested.
+ * { popup, tone, toast, urgent, sound, vibrate, flash, paws }. `urgent` toasts are warnings that
+ * cannot wait their turn. Pure, so it is unit-tested.
  */
 const DESCRIBERS = {
   jump: () => ({ sound: 'jump' }),
@@ -53,6 +56,7 @@ const DESCRIBERS = {
   mouseAlert: () => ({ sound: 'squeak' }),
   rivalEnter: () => ({
     toast: '🚪 Clack! Somebody is squeezing through the cat flap…',
+    urgent: true,
     sound: 'flap',
     vibrate: 40,
   }),
@@ -66,9 +70,10 @@ const DESCRIBERS = {
   }),
   fightStart: () => ({
     toast: `⚔️ Fight! Pounce on ${RIVAL.name} ${RIVAL.fightHp} times. When he hisses, get out of the way!`,
+    urgent: true,
     sound: 'hiss',
   }),
-  rivalHiss: () => ({ toast: `😾 ${RIVAL.name} is about to lunge — dodge!`, sound: 'hiss' }),
+  rivalHiss: () => ({ toast: `😾 ${RIVAL.name} is about to lunge — dodge!`, urgent: true, sound: 'hiss' }),
   rivalLunge: () => ({ sound: 'lunge' }),
   rivalHit: ({ hp, award }) => ({
     popup: `+${award.points} 💥 Swipe!${hp > 0 ? ` ${hp} to go` : ''}`,
@@ -215,6 +220,7 @@ const DESCRIBERS = {
     sound: 'fanfare',
   }),
   ...MISCHIEF_DESCRIBERS,
+  ...LITTER_DESCRIBERS,
   giftDropped: ({ gift }) => ({
     popup: 'Dropped the gift!',
     tone: 'bad',
@@ -243,10 +249,14 @@ const OUTCOME_LINES = {
 
 /**
  * What the action control would do right now, for the on-screen prompt and the touch buttons:
- * { kind: 'eat' | 'bat' | 'give' | 'pickup' | 'nudge' | 'knock' | 'scratch' | 'napping' | 'nap' | 'pounce', target, seconds }.
+ * { kind: 'eat' | 'bat' | 'give' | 'pickup' | 'nudge' | 'knock' | 'scratch' | 'napping' | 'nap' | 'pounce', target, seconds },
+ * or one of the litter kinds: 'go' | 'going' | 'bury' | 'dig' | 'whiffy'.
  */
 export function actionContext(game) {
   if (game.naps.active) return { kind: 'napping', seconds: Math.max(0, game.naps.active.timer) };
+  const litter = litterContext(litterOption(game));
+  // Once started, the business in hand outranks everything, snacks included.
+  if (litter?.kind === 'going' || litter?.kind === 'bury') return litter;
   const food = findEdibleFood(game);
   if (food) return { kind: 'eat', target: food.name.toLowerCase() };
   const mug = mugInReach(game.puzzles.mugs, game.player);
@@ -256,9 +266,10 @@ export function actionContext(game) {
   const mischief = mischiefOption(game);
   if (mischief?.kind === 'knock') return { kind: 'knock', target: mischief.item.name };
   if (mischief) return { kind: 'scratch', target: mischief.post.name, strokes: mischief.post.strokes };
+  if (litter && litter.kind !== 'whiffy') return litter;
   const spot = currentSpot(game);
   if (spot && !spot.napped) return { kind: 'nap', target: spot.name };
-  return { kind: 'pounce' };
+  return litter ?? { kind: 'pounce' };
 }
 
 /** The line shown for an action context. `touch` picks the wording for buttons rather than keys. */
@@ -272,7 +283,7 @@ export function promptText(context, touch) {
   if (context.kind === 'scratch') return `${touch ? 'Tap 🐾' : 'Press E'} to scratch the ${context.target} · ${context.strokes}/${SCRATCH.strokes}`;
   if (context.kind === 'nap') return touch ? `Tap 💤 to nap in the ${context.target}` : `Press Q to nap in the ${context.target}`;
   if (context.kind === 'napping') return `💤 Napping… ${Math.ceil(context.seconds)}`;
-  return '';
+  return litterPrompt(context, touch) ?? '';
 }
 
 const sameStorey = (player, y) => Math.abs(player.y - y) < 1.6;
@@ -348,6 +359,8 @@ export function describeProgress(game) {
   if (unscratched.length) {
     lines.push(`💨 Scratch for the zoomies (${SCRATCH.strokes} rakes, extra speed): ${unscratched.map((post) => `${post.name} (${post.hint})`).join(', ')}.`);
   }
+  const litter = litterProgress(game);
+  if (litter) lines.push(litter);
   return {
     heading: `🧩 ${game.stats.puzzlesSolved}/4 puzzles · 💤 ${game.stats.napsTaken}/${game.naps.spots.length} naps`,
     lines,
@@ -372,6 +385,7 @@ export function describeSummary(summary) {
     rank: `${summary.rank.emoji} ${summary.rank.title}`,
     rival: OUTCOME_LINES[summary.rivalOutcome](summary),
     gary: garyLine(summary),
+    litter: litterLine(summary),
   };
 }
 

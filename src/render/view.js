@@ -6,6 +6,7 @@ import { createActors } from './actors.js';
 import { createEffects } from './effects.js';
 import { buildFlat } from './flat-builder.js';
 import { createFrameProbe } from './frame-probe.js';
+import { createLitterProps } from './litter-props.js';
 import { createMischiefProps } from './mischief-props.js';
 import { createProps } from './props.js';
 import { createSky } from './sky.js';
@@ -81,6 +82,7 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
   const props = createProps(scene);
   const effects = createEffects(scene);
   const mischief = createMischiefProps(scene, effects);
+  const litter = createLitterProps(scene, effects);
   let zedTimer = 0;
 
   const rig = { y: 0, bob: 0, bobAmount: 0, shake: 0, dip: 0, dipVelocity: 0, fovKick: 0, zooming: false, baseFov: BASE_FOV };
@@ -136,6 +138,7 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     world.zones.home.visible = nearHome;
     world.zones.upper.visible = !nearHome;
     mischief.showZones(nearHome);
+    litter.showZones(nearHome);
   }
 
   /** Moves the day along and keeps the sun, its shadow and the lamp pool centred on the cat. */
@@ -174,6 +177,7 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     actors.reset(game);
     props.reset(game);
     mischief.reset(game);
+    litter.reset(game);
     effects.clear();
     zedTimer = 0;
     Object.assign(rig, { y: game.player.y, bob: 0, bobAmount: 0, shake: 0, dip: 0, dipVelocity: 0, fovKick: 0 });
@@ -194,7 +198,7 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     rig.fovKick += ((player.pounceTimer > 0 ? 9 : rig.zooming ? ZOOM_FOV : 0) - rig.fovKick) * Math.min(1, 9 * dt);
   }
 
-  function placeCamera(player) {
+  function placeCamera(player, pose) {
     const motion = reducedMotion ? 0 : 1;
     const bobY = Math.sin(rig.bob * 2) * 0.011 * rig.bobAmount * motion;
     const bobX = Math.cos(rig.bob) * 0.008 * rig.bobAmount * motion;
@@ -202,13 +206,13 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     const munch = player.eatTimer > 0 ? Math.sin(player.eatTimer * 28) * 0.05 + 0.18 : 0;
     camera.position.set(
       player.x + Math.cos(player.yaw) * bobX,
-      rig.y + PLAYER.eyeHeight + bobY + rig.dip * motion,
+      rig.y + PLAYER.eyeHeight + bobY + (rig.dip + pose.dip) * motion,
       player.z - Math.sin(player.yaw) * bobX,
     );
     camera.rotation.set(
       player.pitch - munch + (Math.random() - 0.5) * shake,
       player.yaw + (Math.random() - 0.5) * shake,
-      (Math.random() - 0.5) * shake,
+      (Math.random() - 0.5) * shake + pose.roll * motion,
     );
     const fov = rig.baseFov + rig.fovKick * motion;
     if (Math.abs(camera.fov - fov) > 0.01) {
@@ -223,7 +227,8 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     time += step;
     rig.zooming = game.zoomies > 0;
     updateRig(game.player, step);
-    placeCamera(game.player);
+    placeCamera(game.player, litter.pose(game, time));
+    litter.sync(game, time, step);
     showZones(game.player.x);
     updateLighting(game.player, game.elapsed / game.duration, step);
     actors.sync(game, time, step);
@@ -332,6 +337,13 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
     itemKnocked: () => {
       rig.shake = Math.max(rig.shake, 0.3);
     },
+    litterDone: () => {
+      // A little hop of relief.
+      rig.dipVelocity += 1.1;
+    },
+    litterKick: () => {
+      rig.shake = Math.max(rig.shake, 0.2);
+    },
     scratch: ({ post }) => {
       mischief.rake(post);
       rig.shake = Math.max(rig.shake, 0.22);
@@ -380,7 +392,10 @@ export function createView(canvas, { lowQuality = false, startAtLowest = false, 
 
   /** Turns game events into particles and camera feedback. */
   function handleEvents(events, game) {
-    for (const event of events) reactions[event.type]?.(event, game);
+    for (const event of events) {
+      reactions[event.type]?.(event, game);
+      litter.reactions[event.type]?.(event, game);
+    }
   }
 
   resize();

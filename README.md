@@ -40,6 +40,8 @@ npm run preview    # serves dist/ locally (default http://localhost:4173)
 | Nap in it | 15 – 30 each, once; +100 for all thirteen |
 | Knock something off a ledge (nine of them) | 10 each, once; +40 for all nine |
 | Scratch a post three times (three posts) | 15 each, once — and the zoomies |
+| Do your business at a litter spot (two snacks eaten, or more) | 4 per snack; +10 the first time at each of three spots, +20 for all three |
+| Kick litter over it (three presses) | 6 |
 
 The dark pill under the clock is your nose: it points at the nearest snack and tells you if it is above or below you. Mice cannot see a cat that is perched well above them, and they freeze for a beat before running.
 
@@ -74,6 +76,12 @@ Thirteen unusual places are worth sleeping in — a cardboard box, the top of th
 Nine things have been left too near an edge: a TV remote on the coffee table, a cactus on the windowsill, a pepper mill, a pot of pens, a glass of water, a watering can in the yard, and three more upstairs. Jump up beside one (an orange ▼ bobs over it when you are near) and press the action control to bat it off. Each one falls once and stays on the floor. If there is food within reach you eat that first, and during the fight with Biscuit the button stays a pounce.
 
 The cat tree at home, a fence post in the yard and the arm of the upstairs sofa can be scratched: three presses beside one give you **the zoomies**, ten seconds of extra speed. A post needs twenty seconds' rest before it works again, pays points only the first time, and is ignored while a mouse is close enough to chase. The pause screen lists what is still on a ledge and which posts you have not tried.
+
+### The litter tray
+
+What goes in must come out. After two snacks a **😳 Nature calls** chip appears and a teal ▼ bobs over the places to go: the litter tray in the corner of your living room by the bookshelf, Gary's tray upstairs, or (you should not) the flower planter in the yard. Stand in one and press the action control (`E`, or the **Go** button), then hold still for a couple of seconds while the cat concentrates. Move and you get stage fright: nothing scored, nothing lost, try again.
+
+You are paid for every snack you have eaten since the last visit. Then press three more times to kick litter over it for a bonus, or stroll off and leave it, in which case that spot needs forty seconds to air. Either way you get eight seconds of the zoomies. With an empty tummy a tray is only somewhere to dig, for no points, so there is nothing to farm: the snacks are the limit.
 
 ### Gary
 

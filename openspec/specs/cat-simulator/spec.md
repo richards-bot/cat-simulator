@@ -208,6 +208,36 @@ The start and pause screens SHALL offer look speed (0.5× to 2×), inverted up/d
 - GIVEN the left-handed layout is chosen
 - THEN the joystick is under the right thumb and the buttons under the left, nothing overlaps, and two-thumb play works as before
 
+### Requirement: The litter tray
+Every snack the cat eats SHALL count towards a call of nature; with two or more eaten since its last visit the cat SHALL be able to do its business, with the action control, at a litter spot: the litter tray in the home living room, Gary's tray upstairs, or the flower planter in the yard. The cat SHALL have to hold still for a moment; moving, jumping, being hit or a fight starting SHALL put it off with nothing scored and nothing lost. Finishing SHALL score per snack eaten, plus a bonus the first time each spot is used and one bonus for using all three. Afterwards the cat SHALL either kick litter over it (three uses of the action control, for a bonus) or leave it, in which case that spot SHALL be out of use until it has aired. Either way the cat SHALL get a burst of the zoomies. Nothing but litter, soil and sparkles SHALL be drawn.
+
+Points SHALL come only from snacks actually eaten, so the feature cannot be farmed: with an empty tummy a tray SHALL offer only a dig that scores nothing, and its explanation SHALL be shown at most now and then however often the control is used.
+
+#### Scenario: A visit to the tray
+- GIVEN the cat has eaten two snacks and stands in the litter tray
+- WHEN it uses the action control and holds still
+- THEN it is paid for both snacks and for a new spot, three more presses bury it for a bonus, and it has the zoomies
+
+#### Scenario: Stage fright
+- GIVEN the cat is mid-business
+- WHEN it is moved
+- THEN it stops, scores nothing, and can try again with the same snacks aboard
+
+#### Scenario: Nothing to farm
+- GIVEN the cat has just used the tray
+- THEN the action control there only digs, for no points, until more snacks have been eaten
+
+### Requirement: Notifications keep to the left
+In-game messages, warnings and score lines SHALL be shown in a column on the left of the screen, clear of the middle of the view, of every HUD part, of the action prompt and of the touch controls, in portrait and landscape and in the left-handed layout. Messages SHALL queue: a few at a time, each on screen long enough to read for its length, none replaced within moments of appearing, and the column SHALL never scroll or spill. Warnings that cannot wait (Biscuit arriving, the fight starting, a lunge coming) SHALL be shown at once at the top of the column and announced assertively; other messages SHALL be announced politely. The cat-flap decision SHALL remain a dialog in the middle of the screen. Notifications SHALL never take a tap or click.
+
+#### Scenario: A rush of messages on a phone
+- GIVEN several messages and score lines arrive within a few seconds
+- THEN each message is shown in turn on the left, nothing covers the joystick or the buttons in either hand, and one tap on the action button is still one pounce
+
+#### Scenario: Floating joystick
+- GIVEN messages are showing where the thumb comes down
+- THEN the column moves clear of the joystick
+
 ### Requirement: World map
 The small upstairs bedroom SHALL have a world map that covers most of its west wall.
 
@@ -220,7 +250,7 @@ The game SHALL be playable with keyboard and mouse, with keyboard alone, and wit
 - THEN the view turns while the cat keeps walking, and lifting either finger does not interrupt the other
 
 ### Requirement: Readable, responsive, accessible UI
-The interface SHALL fit portrait and landscape phones and desktop windows without overlap or overflow, with touch targets of at least 44 px, labelled controls, visible focus and reduced-motion support.
+The interface SHALL fit portrait and landscape phones and desktop windows without overlap or overflow, with touch targets of at least 44 px, labelled controls, visible focus, live regions for messages and reduced-motion support.
 
 #### Scenario: Phone in landscape
 - GIVEN a 915 × 412 viewport

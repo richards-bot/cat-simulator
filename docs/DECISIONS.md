@@ -247,6 +247,44 @@ One new HUD chip (knocked-off count) plus a short zoomies chip; in landscape the
 
 Not done: the left-handed layout does not move the pause and mute buttons; there is no hold-to-run toggle or text-size setting. On a sideways phone in the left-handed layout the chip column can reach the nap button if the zoomies, combo, friend and carry chips all show at once (drawn over each other only; taps still land).
 
+## ADR-015: The litter tray pays for snacks eaten, and nothing else
+
+**Date:** 2026-12-06 | **Status:** Accepted
+
+### Context
+A "take a poo" feature was asked for: funny, with a real consequence, player-triggered on keyboard and touch, impossible to farm, never crude, and not in the way of anything that already works.
+
+### Decision
+`src/game/litter.js` follows ADR-011 and ADR-014: one `litterOption()` is read by both the rules and the prompt, and it comes last in the action order (eat, mug, Gary or gift, knock, scratch, litter, pounce) except that business already under way outranks everything. The only thing it pays for is snacks eaten since the last visit (4 points each, at least two needed), so the supply of food is the ceiling: with sixteen snacks, three first-use bonuses, one all-spots bonus and a bury bonus per visit, a whole round of diligent tray use comes to 162 points at most, and a unit test holds it to that. An empty cat in a tray can only dig, for nothing, at most once every 0.6 s, with the explanation shown at most once every 12 s.
+
+The visit is three beats: hold still for 2.4 s (moving, jumping, a swipe from Biscuit or a fight starting is "stage fright": nothing scored, nothing lost); then either three kicks to bury it (bonus) or walk off and leave it, which puts that spot out of use for 40 s; then eight seconds of the existing zoomies either way, never stacked on a longer burst. A thumb still on the stick for the first 0.35 s is ignored, so starting on a phone does not cancel itself. It cannot be started mid-air, asleep or during the fight.
+
+Two trays were added as furniture that is not solid, so colliders and navigation grids, and therefore the seeded behaviour of mice and Biscuit, are unchanged (as in ADR-014). The third spot is the existing flower planter, which stays a nap spot: with a full tummy `E` does one thing there and `Q` the other. Nothing is drawn but flying litter or soil, sparkles, a small mound where something was buried and wisps over a spot left unburied; the first-person view squats, trembles and narrows its eyes. With reduced motion the camera effects are off.
+
+### Consequences
+One HUD chip, shown only when there is something to do about it; a marker over the spots only then; the pause notebook gains a line only then, so its length is unchanged for a cat that has not eaten. Rendering adds twelve boxes to the merged static geometry, three small meshes and three sprites. `g.stats.zoomies` still counts only scratching-post bursts.
+
+Not done: mice and Biscuit do not react to an unburied spot; there is no first-play coach lesson for it (the "nature calls" message says where the tray is).
+
+## ADR-016: Notifications live in a measured rail on the left
+
+**Date:** 2026-12-06 | **Status:** Accepted
+
+### Context
+Messages were centred under the clock and score lines floated up the middle of the view, over the thing the player was looking at. They were to move to the left without landing on the left-hand HUD, the touch controls (which swap sides in the left-handed layout and float under the thumb) or the action prompt.
+
+### Decision
+One rail (`#notice-rail`) holds three lanes: warnings, messages, score lines. No fixed CSS position works in every layout, because the HUD's height changes as chips and trackers come and go, so the rail is placed by measurement: `placeRail()` in `src/ui/notice-layout.js` is pure and unit-tested, and takes the rectangles of the HUD parts, the prompt, the controls and a keep-out square round the reticle. It walks down a left-hand column and takes the first gap tall enough to read in, else the tallest. On a phone held sideways the column is the one under the score panel, the only clear one in either hand. `src/ui/notices.js` re-measures only when something changes (a `ResizeObserver` on the HUD, window resize, the prompt changing, touch mode or handedness changing, the joystick being pressed or released), never per frame, and a pending placement is flushed before anything is fitted, because the game loop can raise a message in the same frame as a layout change.
+
+Messages queue (`src/ui/toast-queue.js`, pure): two at once where there is room and one otherwise, each on screen for a time that grows with its length (3.6 s to 7.5 s), and a newcomer waits until the oldest has had 1.2 s before replacing it. Before this, a third message wiped out the first at once. Warnings that cannot wait (`urgent` on the event's feedback) go to their own lane at the top, replace each other immediately, and sit in a `role="alert"` region; ordinary messages stay in the polite `role="status"` region. The rail has `overflow: hidden` and a maximum height, and if a message will not fit, the oldest makes way, so it cannot spill onto a control. Cards leave without a fade: one on its way out would still be taking up room.
+
+The cat-flap decision is still a modal dialog in the middle of the screen, and the action prompt stays under the reticle: it says what the button under the thumb will do right now, and belongs where the eyes are.
+
+### Consequences
+On an upright phone the HUD usually leaves no readable gap above the reticle, so the rail sits below it, above the joystick: lower left rather than upper left. Touch controls are later in the page than the HUD, so in the worst case a control is drawn over a message, never the other way round.
+
+Not done: the action prompt and the first-play coach tip were not moved. `src/ui/feedback.js` (413 lines) and `src/render/view.js` (404) are now just over the 400-line "should split" guideline.
+
 ## Quick Reference
 
 | ADR | Title | Status | Date |
@@ -265,3 +303,5 @@ Not done: the left-handed layout does not move the pause and mute buttons; there
 | 012 | The world map is sized from the wall, and checked on screen | Accepted | 2026-12-05 |
 | 013 | Touch walks stop, look and stride; arrival means standing still | Accepted | 2026-12-05 |
 | 014 | Mischief shares the action control; comfort settings live outside the game rules | Accepted | 2026-12-05 |
+| 015 | The litter tray pays for snacks eaten, and nothing else | Accepted | 2026-12-06 |
+| 016 | Notifications live in a measured rail on the left | Accepted | 2026-12-06 |

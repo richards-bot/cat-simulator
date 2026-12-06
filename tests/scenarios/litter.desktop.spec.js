@@ -24,7 +24,7 @@ test.describe('desktop: the litter tray', () => {
 
     await eatTwoSnacks(page, pressE(page));
     await expect(page.locator('#tummy')).toHaveText('😳 Nature calls');
-    await expectNotice(page, 'toasts', 'Nature calls — there is a litter tray in the corner of your living room');
+    await expectNotice(page, 'toasts', 'Nature calls — try litter tray: in the corner of your living room');
 
     // Back to the middle of the living room, then to the tray on foot: W, Shift, arrows and mouse.
     await teleport(page, -3, 0, -1.6, Math.PI);
@@ -131,7 +131,7 @@ test.describe('desktop: the litter tray', () => {
     await expect(prompt(page)).toHaveText('Press E to do your business in the flower planter');
     await page.keyboard.press('KeyP');
     await expect(page.locator('#screen-pause')).toBeVisible();
-    await expect(page.locator('#pause-hints')).toContainText('Nature calls: litter tray (the corner of your living room, by the bookshelf)');
+    await expect(page.locator('#pause-hints')).toContainText('Nature calls: litter tray (in the corner of your living room, by the bookshelf)');
     await expect(page.locator('#pause-hints')).toContainText('Gary’s litter tray (upstairs, in Gary’s bedroom)');
     await page.locator('#btn-resume').click();
     await page.waitForFunction(() => window.__catSim.state === 'playing');

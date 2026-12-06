@@ -129,3 +129,31 @@ test.describe('mobile: the litter tray in landscape', () => {
     expect(errors).toEqual([]);
   });
 });
+
+
+test.describe('mobile: airing guidance on a narrow phone', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test('long alternative locations remain legible and inside the viewport', async ({ page }) => {
+    const errors = await openGame(page, QUERY);
+    await play(page, { touch: true });
+    for (const [current, blocked, expected] of [
+      ['tray', ['tray'], 'flower planter: out in the yard'],
+      ['tray', ['tray', 'planter'], 'Gary’s litter tray: upstairs, in Gary’s bedroom'],
+      ['gary', ['gary'], 'litter tray: in the corner of your living room, by the bookshelf'],
+    ]) {
+      const spot = await page.evaluate(({ current, blocked }) => {
+        const { litter } = window.__catSim.game;
+        litter.tummy = 2;
+        for (const item of litter.spots) item.whiff = blocked.includes(item.id) ? 100 : 0;
+        return litter.spots.find((item) => item.id === current);
+      }, { current, blocked });
+      await teleport(page, spot.x, spot.y, spot.z, 0);
+      await expect(page.locator('#prompt')).toHaveText(`😷 Still airing — try ${expected}`);
+      await expectInsideViewport(page, '#prompt');
+      const fits = await page.locator('#prompt').evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight);
+      expect(fits).toBe(true);
+    }
+    expect(errors).toEqual([]);
+  });
+});

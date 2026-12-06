@@ -4,7 +4,7 @@ import { LITTER } from '../../src/game/config.js';
 import { createGame, updateGame } from '../../src/game/game-state.js';
 import { createCoach } from '../../src/ui/coach.js';
 import { actionContext, describeEvent, describeProgress, describeSummary, promptText } from '../../src/ui/feedback.js';
-import { LITTER_BUTTONS, tummyChip } from '../../src/ui/feedback-litter.js';
+import { LITTER_BUTTONS, litterContext, tummyChip } from '../../src/ui/feedback-litter.js';
 import { DT } from '../helpers/bot.js';
 import { IDLE, pressAction, wait } from '../helpers/game-bot.js';
 
@@ -16,7 +16,7 @@ const newGame = () => {
 const place = (game, { x, y, z }) => Object.assign(game.player, { x, y, z, vx: 0, vy: 0, vz: 0, dashX: 0, dashZ: 0, onGround: true, pounceCooldown: 0 });
 const spotOf = (game, id) => game.litter.spots.find((spot) => spot.id === id);
 const award = (points) => ({ points, multiplier: 1, combo: 0 });
-const tray = { id: 'tray', kind: 'tray', name: 'litter tray', hint: 'the corner of your living room, by the bookshelf', quip: 'In the tray.' };
+const tray = { id: 'tray', kind: 'tray', name: 'litter tray', hint: 'in the corner of your living room, by the bookshelf', quip: 'In the tray.' };
 
 describe('the action prompt at a litter spot', () => {
   it('walks through dig, go, going and bury, worded for keys and for thumbs', () => {
@@ -93,7 +93,7 @@ describe('the action prompt at a litter spot', () => {
 describe('litter event feedback', () => {
   it('tells the player where to go when nature calls', () => {
     const feedback = describeEvent({ type: 'natureCalls', spot: tray });
-    expect(feedback.toast).toBe('😳 Those snacks have settled. Nature calls — there is a litter tray in the corner of your living room, by the bookshelf.');
+    expect(feedback.toast).toBe('😳 Those snacks have settled. Nature calls — try litter tray: in the corner of your living room, by the bookshelf.');
     expect(feedback.popup).toBeUndefined();
   });
 
@@ -163,7 +163,7 @@ describe('the tummy chip, pause notes and end-of-day line', () => {
     spotOf(game, 'planter').used = true;
     const { lines } = describeProgress(game);
     expect(lines).toHaveLength(before.length + 1);
-    expect(lines.at(-1)).toContain('litter tray (the corner of your living room, by the bookshelf)');
+    expect(lines.at(-1)).toContain('litter tray (in the corner of your living room, by the bookshelf)');
     expect(lines.at(-1)).toContain('flower planter (out in the yard) ✓');
     expect(lines.at(-1)).toContain('Gary’s litter tray (upstairs, in Gary’s bedroom)');
   });
@@ -188,16 +188,37 @@ describe('the tummy chip, pause notes and end-of-day line', () => {
 });
 
 describe('an airing spot when the cat needs to go', () => {
-  it('says where else there is', () => {
+  it.each([
+    ['tray', 'planter', 'flower planter: out in the yard'],
+    ['planter', 'tray', 'litter tray: in the corner of your living room, by the bookshelf'],
+    ['gary', 'tray', 'litter tray: in the corner of your living room, by the bookshelf'],
+  ])('directs from %s to %s', (current, destination, guidance) => {
     const game = newGame();
-    const litterTray = spotOf(game, 'tray');
-    litterTray.whiff = 10;
     game.litter.tummy = LITTER.need;
-    place(game, litterTray);
-    const context = actionContext(game);
-    const other = game.litter.spots.find((spot) => spot !== litterTray);
-    expect(context).toEqual({ kind: 'whiffy', target: 'litter tray', elsewhere: `${other.name} in ${other.hint}` });
-    expect(promptText(context, true)).toBe(`😷 Still airing — try the ${other.name} in ${other.hint}`);
+    spotOf(game, current).whiff = 10;
+    place(game, spotOf(game, current));
+    expect(spotOf(game, destination).whiff).toBe(0);
+    const context = litterContext({ kind: 'whiffy', spot: spotOf(game, current), elsewhere: spotOf(game, destination) });
+    expect(context.elsewhere).toBe(guidance);
+    expect(promptText(context, true)).toBe(`😷 Still airing — try ${guidance}`);
     expect(promptText(context, false)).toBe(promptText(context, true));
+  });
+
+  it.each([
+    ['tray', 'litter tray: in the corner of your living room, by the bookshelf'],
+    ['planter', 'flower planter: out in the yard'],
+    ['gary', 'Gary’s litter tray: upstairs, in Gary’s bedroom'],
+  ])('gives a clear nature-calls location for %s', (id, guidance) => {
+    expect(describeEvent({ type: 'natureCalls', spot: spotOf(newGame(), id) }).toast)
+      .toBe(`😳 Those snacks have settled. Nature calls — try ${guidance}.`);
+  });
+
+  it('directs to Gary when both other spots are airing', () => {
+    const game = newGame();
+    game.litter.tummy = LITTER.need;
+    spotOf(game, 'tray').whiff = 10;
+    spotOf(game, 'planter').whiff = 10;
+    place(game, spotOf(game, 'tray'));
+    expect(promptText(actionContext(game), true)).toBe('😷 Still airing — try Gary’s litter tray: upstairs, in Gary’s bedroom');
   });
 });

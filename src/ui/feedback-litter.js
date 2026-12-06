@@ -20,7 +20,7 @@ const sizeQuip = (snacks) => SIZE_QUIPS.find((tier) => snacks >= tier.min).text;
 /** Feedback for the litter tray; merged into describeEvent(). */
 export const LITTER_DESCRIBERS = {
   natureCalls: ({ spot }) => ({
-    toast: `😳 Those snacks have settled. Nature calls — there is a ${spot.name} in ${spot.hint}.`,
+    toast: `😳 Those snacks have settled. Nature calls — try ${spot.name}: ${spot.hint}.`,
     sound: 'meow',
   }),
   litterStart: () => ({ popup: '😳 A moment, please…', tone: 'friend', sound: 'strain', vibrate: [15, 60, 15, 60, 15] }),
@@ -87,7 +87,7 @@ export function litterContext(option) {
   const target = option.spot.name;
   if (option.kind === 'going') return { kind: 'going', target, seconds: option.seconds };
   if (option.kind === 'bury') return { kind: 'bury', target, kicks: option.kicks };
-  if (option.elsewhere) return { kind: option.kind, target, elsewhere: `${option.elsewhere.name} in ${option.elsewhere.hint}` };
+  if (option.elsewhere) return { kind: option.kind, target, elsewhere: `${option.elsewhere.name}: ${option.elsewhere.hint}` };
   return { kind: option.kind, target };
 }
 
@@ -97,7 +97,7 @@ export function litterPrompt(context, touch) {
   if (context.kind === 'go') return `${press('😳')} to do your business in the ${context.target}`;
   if (context.kind === 'bury') return `${press('🐾')} to kick litter over it · ${context.kicks}/${LITTER.buryKicks}`;
   if (context.kind === 'dig') return `${press('🐾')} to dig in the ${context.target}`;
-  if (context.kind === 'whiffy' && context.elsewhere) return `😷 Still airing — try the ${context.elsewhere}`;
+  if (context.kind === 'whiffy' && context.elsewhere) return `😷 Still airing — try ${context.elsewhere}`;
   if (context.kind === 'whiffy') return `😷 The ${context.target} needs a while to air`;
   if (context.kind === 'going') {
     const progress = 1 - context.seconds / LITTER.goTime;

@@ -249,7 +249,10 @@
   transform: translateX(-50%);
   padding: 6px 16px;
   font-size: clamp(0.95rem, 3.4vw, 1.15rem);
-  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  text-align: center;
+  white-space: normal;
   background: var(--yellow);
   border: 3px solid var(--ink);
   border-radius: 99px;

@@ -33,6 +33,10 @@ export function createNotices() {
   };
   let placing = false;
   let railHeight = 0;
+  // A score line that cannot fit alongside a message waits for space instead of disappearing
+  // in the same frame it was created. Its animation starts afresh when it gets its turn.
+  const pendingPopups = [];
+  let draining = false;
 
   const limits = () => (compact.matches || railHeight < ROOMY_HEIGHT ? LIMITS.compact : LIMITS.roomy);
 
@@ -42,7 +46,7 @@ export function createNotices() {
     lane.nodes.delete(id);
   }
 
-  /** The rail never scrolls: when it is full, the oldest message makes way, then the oldest pop-up. */
+  /** The rail never scrolls: excess messages make way, then score lines wait for room. */
   function fit() {
     // A placement still waiting for its frame is done now: fitting to a stale slot would throw
     // away messages there is room for (or keep ones there is not).
@@ -53,8 +57,11 @@ export function createNotices() {
         const [oldest] = nodes.keys();
         queue.drop(oldest);
         retire(lanes.toast, oldest);
-      } else if (popups.childElementCount > 0) popups.firstElementChild.remove();
-      else break;
+      } else if (popups.childElementCount > 0) {
+        const node = popups.lastElementChild;
+        pendingPopups.unshift({ text: node.textContent, tone: node.dataset.tone });
+        node.remove();
+      } else break;
     }
   }
 
@@ -70,6 +77,30 @@ export function createNotices() {
     window.clearTimeout(lane.timer);
     if (wake !== null) lane.timer = window.setTimeout(() => apply(lane, lane.queue.settle(seconds())), Math.max(0, wake - seconds()) * 1000 + 10);
     if (show.length) fit();
+    if (hide.length) drainPopups();
+  }
+
+  function drainPopups() {
+    if (draining || placing) return;
+    draining = true;
+    while (pendingPopups.length && popups.childElementCount < limits().popups) {
+      const { text, tone } = pendingPopups.shift();
+      const popup = document.createElement('div');
+      popup.className = `popup popup-${tone}`;
+      popup.dataset.tone = tone;
+      popup.textContent = text;
+      popup.addEventListener('animationend', () => {
+        popup.remove();
+        drainPopups();
+      });
+      popups.append(popup);
+      if (rail.scrollHeight > rail.clientHeight + 1) {
+        popup.remove();
+        pendingPopups.unshift({ text, tone });
+        break;
+      }
+    }
+    draining = false;
   }
 
   function place() {
@@ -94,6 +125,7 @@ export function createNotices() {
     lanes.toast.queue.setLimit(limits().toasts);
     apply(lanes.toast, lanes.toast.queue.settle(seconds()));
     fit();
+    drainPopups();
   }
 
   /** Re-places the rail before the next frame is drawn; any number of calls cost one measurement. */
@@ -123,13 +155,9 @@ export function createNotices() {
     },
     /** A brief score line. */
     popup(text, tone = 'good') {
-      const popup = document.createElement('div');
-      popup.className = `popup popup-${tone}`;
-      popup.textContent = text;
-      popup.addEventListener('animationend', () => popup.remove());
-      popups.append(popup);
-      while (popups.childElementCount > limits().popups) popups.firstElementChild.remove();
-      fit();
+      pendingPopups.push({ text, tone });
+      if (placing) place();
+      drainPopups();
     },
     clear() {
       for (const lane of Object.values(lanes)) {
@@ -138,6 +166,7 @@ export function createNotices() {
         lane.nodes.clear();
         lane.host.replaceChildren();
       }
+      pendingPopups.length = 0;
       popups.replaceChildren();
     },
   };

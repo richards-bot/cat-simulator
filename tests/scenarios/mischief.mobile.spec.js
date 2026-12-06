@@ -100,6 +100,43 @@ test.describe('mobile: mischief by touch', () => {
     expect((await snapshot(page)).score).toBe(10);
     expect(errors).toEqual([]);
   });
+  test('zoomies score also survives a crowded rail', async ({ page }) => {
+    await openGame(page, QUERY);
+    await play(page, { touch: true });
+    await page.addStyleTag({ content: '#notice-rail { max-height: 110px !important; }' });
+    await teleport(page, -4.6, 0, -3.85, 0);
+    await expect(action(page)).toHaveAccessibleName('Scratch');
+    for (const count of [1, 2]) {
+      await action(page).tap();
+      await expect(page.locator('#prompt')).toContainText(`${count}/3`);
+    }
+    await action(page).tap();
+    await expect(page.locator('#toasts .toast')).toContainText('zoomies');
+    await expect(page.locator('.popup', { hasText: '+15 💨 Zoomies!' })).toBeVisible({ timeout: 20_000 });
+    expect((await progress(page)).score).toBe(15);
+  });
+
+  test('a score line waits for a crowded rail instead of being discarded', async ({ page }) => {
+    test.setTimeout(90_000);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await openGame(page, QUERY);
+    await play(page, { touch: true });
+    // Model the short slot produced by the hosted runner's font metrics.
+    await page.addStyleTag({ content: '#notice-rail { max-height: 110px !important; }' });
+    await page.evaluate(() => { window.__catSim.game.foods.find((food) => food.id === 'cheese').eaten = true; });
+    await teleport(page, 4.3, 0.75, -2.2, -Math.PI / 2, -0.3);
+    await expect(action(page)).toHaveAccessibleName('Knock off');
+    await action(page).tap();
+    await expect(page.locator('#toasts .toast')).toContainText('too near the edge');
+    const popup = page.locator('.popup', { hasText: '+10 🧂 Knocked off: pepper mill 1/9' });
+    await expect(popup).toBeVisible({ timeout: 15_000 });
+    expect(await popup.evaluate((node) => {
+      const rail = document.querySelector('#notice-rail');
+      return rail.scrollHeight <= rail.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1;
+    })).toBe(true);
+    expect((await snapshot(page)).score).toBe(10);
+  });
 });
 
 test.describe('mobile: coach tips and comfort settings', () => {

@@ -5,9 +5,13 @@ import { goLeftHanded, expectReachable, CONTROLS } from './layout.js';
 
 const apart = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
 
-for (const { name, viewport, left } of [
+for (const { name, viewport, left, wideFont } of [
   { name: 'screenshot landscape', viewport: { width: 1108, height: 388 } },
   { name: 'Pixel landscape', viewport: { width: 915, height: 412 } },
+  ...[false, true].flatMap((left) => [
+    { name: `wide font small ${left ? 'left' : 'right'}`, viewport: { width: 568, height: 320 }, left, wideFont: true },
+    { name: `wide font short ${left ? 'left' : 'right'}`, viewport: { width: 720, height: 320 }, left, wideFont: true },
+  ]),
   ...[false, true].flatMap((left) => [
     { name: `small landscape ${left ? 'left' : 'right'}`, viewport: { width: 568, height: 320 }, left },
     { name: `tall landscape ${left ? 'left' : 'right'}`, viewport: { width: 1000, height: 461 }, left },
@@ -21,7 +25,12 @@ for (const { name, viewport, left } of [
 ]) {
   test(name, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
+    if (wideFont) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    }
     await openGame(page);
+    if (wideFont) await page.addStyleTag({ content: '.hud-left { font-family: monospace; letter-spacing: 1px; }' });
     await play(page, { touch: true });
     if (left) await goLeftHanded(page);
     // Let the game's own HUD produce both real target cues, not fabricated markup.

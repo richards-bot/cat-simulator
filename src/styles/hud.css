@@ -279,6 +279,8 @@
 }
 
 @media (orientation: landscape) and (max-height: 600px) {
+  /* Reserve the actual width of the score and counters, including fallback fonts. */
+  .hud-top { grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); }
   .hud-left { flex-direction: row; align-items: flex-start; }
   .hud-chips { flex-direction: column; max-width: none; }
   /* The fixed counters stay on one line each, which keeps the column short enough for six of them. */

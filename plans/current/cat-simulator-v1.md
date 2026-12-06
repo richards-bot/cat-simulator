@@ -1,4 +1,4 @@
-# Task: Whiskers at Home v1
+# Task: 3d Cat Simulator v1
 
 Bead: cat-740 | Spec source: `openspec/specs/cat-simulator/spec.md`
 

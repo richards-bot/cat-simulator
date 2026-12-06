@@ -4,7 +4,7 @@
 
 ## Summary
 
-Whiskers at Home is a first-person 3D cat simulator that runs in desktop and mobile browsers. The player explores a furnished flat as a cat, eats food, catches mice, and must choose to befriend or fight a rival cat that enters through the cat flap. The same cat flap leads out to a yard, up an outside staircase and into a second flat, with four puzzles and thirteen unusual nap spots along the way. Being a cat is rewarded too: nine things sit too near an edge and can be batted off, and three scratching posts set off the zoomies. A round is an 8-minute score attack with a 600-point target.
+3d Cat Simulator is a first-person 3D cat simulator that runs in desktop and mobile browsers. The player explores a furnished flat as a cat, eats food, catches mice, and must choose to befriend or fight a rival cat that enters through the cat flap. The same cat flap leads out to a yard, up an outside staircase and into a second flat, with four puzzles and thirteen unusual nap spots along the way. Being a cat is rewarded too: nine things sit too near an edge and can be batted off, and three scratching posts set off the zoomies. A round is an 8-minute score attack with a 600-point target.
 
 Detailed requirements and scenarios: `openspec/specs/cat-simulator/spec.md`.
 

@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**What:** Whiskers at Home — a first-person 3D cat simulator for desktop and mobile browsers. Explore a flat, jump on furniture, eat snacks, catch mice, befriend or fight the cat who comes through the cat flap.
+**What:** 3d Cat Simulator — a first-person 3D cat simulator for desktop and mobile browsers. Explore a flat, jump on furniture, eat snacks, catch mice, befriend or fight the cat who comes through the cat flap.
 **Stack:** Plain JavaScript (ES modules, no TypeScript), Three.js, Vite, Vitest, Playwright, ESLint
 **Status:** Active development
 

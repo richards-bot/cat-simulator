@@ -2,7 +2,7 @@
 
 ## Identity
 
-- **Name:** Whiskers at Home
+- **Name:** 3d Cat Simulator
 - **Mission:** A playful first-person 3D cat simulator that runs in any modern desktop or mobile browser.
 - **Target Users:** Casual players on phones and laptops who want a few minutes of fun without installing anything.
 

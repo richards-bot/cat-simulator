@@ -2,7 +2,7 @@
   "name": "cat-simulator",
   "version": "1.0.0",
   "private": true,
-  "description": "Whiskers at Home — a first-person 3D cat simulator built with Three.js",
+  "description": "3d Cat Simulator — a first-person 3D cat simulator built with Three.js",
   "type": "module",
   "scripts": {
     "dev": "vite",

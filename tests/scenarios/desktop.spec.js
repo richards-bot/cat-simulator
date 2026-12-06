@@ -5,7 +5,9 @@ import { FULL_QUALITY, LOW_QUALITY, countCanvasColours, faceRival, openGame, pla
 test.describe('desktop: keyboard and mouse', () => {
   test('start screen explains the objective and controls, then the 3D flat renders at full quality', async ({ page }) => {
     const errors = await openGame(page, FULL_QUALITY);
-    await expect(page.getByRole('heading', { name: /Whiskers at Home/ })).toBeVisible();
+    await expect(page).toHaveTitle('3d Cat Simulator');
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /^3d Cat Simulator —/);
+    await expect(page.getByRole('heading', { name: '🐾 3d Cat Simulator', exact: true })).toBeVisible();
     await expect(page.locator('#screen-start')).toContainText('score 600 points');
     await expect(page.locator('#help-desktop')).toContainText('Jump');
     await expect(page.locator('#touch-controls')).toBeHidden();

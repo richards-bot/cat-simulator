@@ -1,4 +1,4 @@
-# 🐾 Whiskers at Home
+# 🐾 3d Cat Simulator
 
 A first-person 3D cat simulator for desktop and mobile browsers, written in plain JavaScript with [Three.js](https://threejs.org/).
 

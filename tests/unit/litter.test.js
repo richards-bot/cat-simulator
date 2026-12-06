@@ -382,3 +382,33 @@ describe('safeguards against farming', () => {
     expect(game.score.total).toBe(total);
   });
 });
+
+describe('being sent somewhere usable', () => {
+  it('points nature’s call at a spot that is not airing', () => {
+    const game = newGame();
+    spotOf(game, 'tray').whiff = LITTER.whiffTime;
+    const [called] = ofType(eat(game, LITTER.need), 'natureCalls');
+    expect(called.spot.whiff).toBe(0);
+    expect(called.spot.id).not.toBe('tray');
+  });
+
+  it('still names the first spot when every one of them is airing', () => {
+    const game = newGame();
+    for (const spot of game.litter.spots) spot.whiff = LITTER.whiffTime;
+    const [called] = ofType(eat(game, LITTER.need), 'natureCalls');
+    expect(called.spot.id).toBe(game.litter.spots[0].id);
+  });
+
+  it('offers a full cat at an airing spot somewhere else to go, and an empty cat nothing', () => {
+    const game = newGame();
+    const tray = onSpot(game, 'tray');
+    tray.whiff = 10;
+    expect(litterOption(game).elsewhere).toBeUndefined();
+    game.litter.tummy = LITTER.need;
+    const { elsewhere } = litterOption(game);
+    expect(elsewhere).not.toBe(tray);
+    expect(elsewhere.whiff).toBe(0);
+    for (const spot of game.litter.spots) spot.whiff = 10;
+    expect(litterOption(game).elsewhere).toBeUndefined();
+  });
+});

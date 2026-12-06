@@ -23,10 +23,13 @@ export function createLitter(spots) {
   };
 }
 
+// Somewhere that is not airing: sending a cat with a full tummy to a spot it cannot use helps nobody.
+const freshSpot = (litter, except) => litter.spots.find((spot) => spot !== except && spot.whiff <= 0);
+
 /** A snack has gone down. Announces the moment there is enough aboard to do something about. */
 export function digest(g, events) {
   g.litter.tummy += 1;
-  if (g.litter.tummy === LITTER.need) events.push({ type: 'natureCalls', spot: g.litter.spots[0] });
+  if (g.litter.tummy === LITTER.need) events.push({ type: 'natureCalls', spot: freshSpot(g.litter) ?? g.litter.spots[0] });
 }
 
 const isOnSpot = (player, spot, margin = 0) =>
@@ -36,7 +39,8 @@ export const isGoing = (g) => g.litter.phase === 'going';
 
 /**
  * What the action control would do about the litter right now, or null:
- * { kind: 'going' | 'bury' | 'go' | 'dig' | 'whiffy', spot }.
+ * { kind: 'going' | 'bury' | 'go' | 'dig' | 'whiffy', spot }. A full cat at an airing spot also gets
+ * `elsewhere`: another spot that is fit to use, if there is one.
  */
 export function litterOption(g) {
   const { litter, player } = g;
@@ -46,7 +50,7 @@ export function litterOption(g) {
   if (!player.onGround || g.rival.state === 'fight' || g.naps.active) return null;
   const spot = litter.spots.find((candidate) => isOnSpot(player, candidate));
   if (!spot) return null;
-  if (spot.whiff > 0) return { kind: 'whiffy', spot };
+  if (spot.whiff > 0) return { kind: 'whiffy', spot, elsewhere: litter.tummy >= LITTER.need ? freshSpot(litter, spot) : undefined };
   if (litter.tummy >= LITTER.need) return { kind: 'go', spot };
   // An empty cat can still rearrange a tray, pointlessly. The flower planter is left in peace.
   return spot.kind === 'tray' ? { kind: 'dig', spot } : null;

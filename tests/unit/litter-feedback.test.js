@@ -186,3 +186,18 @@ describe('the tummy chip, pause notes and end-of-day line', () => {
     expect(coach.finished).toBe(true);
   });
 });
+
+describe('an airing spot when the cat needs to go', () => {
+  it('says where else there is', () => {
+    const game = newGame();
+    const litterTray = spotOf(game, 'tray');
+    litterTray.whiff = 10;
+    game.litter.tummy = LITTER.need;
+    place(game, litterTray);
+    const context = actionContext(game);
+    const other = game.litter.spots.find((spot) => spot !== litterTray);
+    expect(context).toEqual({ kind: 'whiffy', target: 'litter tray', elsewhere: `${other.name} in ${other.hint}` });
+    expect(promptText(context, true)).toBe(`😷 Still airing — try the ${other.name} in ${other.hint}`);
+    expect(promptText(context, false)).toBe(promptText(context, true));
+  });
+});

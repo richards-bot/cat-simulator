@@ -278,7 +278,7 @@
   .hud-stack { grid-column: 1 / -1; }
 }
 
-@media (max-height: 460px) {
+@media (orientation: landscape) and (max-height: 600px) {
   .hud-left { flex-direction: row; align-items: flex-start; }
   .hud-chips { flex-direction: column; max-width: none; }
   /* The fixed counters stay on one line each, which keeps the column short enough for six of them. */
@@ -382,7 +382,7 @@
 
 /* Phones held sideways have no room under the clock, and the paws fill the strip between the
    thumbs: the tip goes in the empty corner under the pause button instead. */
-@media (max-height: 460px) {
+@media (orientation: landscape) and (max-height: 600px) {
   .hud-stack {
     position: fixed;
     top: calc(68px + var(--safe-top));
@@ -397,6 +397,19 @@
     padding: 4px 10px;
     font-size: 0.85rem;
   }
+}
+
+/* Keep the counters out of the reticle and leave vertical room above either thumb. */
+@media (orientation: landscape) and (max-height: 400px) {
+  .hud-stack { top: calc(62px + var(--safe-top)); gap: 3px; }
+  .trackers { gap: 3px; }
+  .tracker { font-size: 0.8rem; padding-block: 1px; }
+  .tracker-arrow { width: 22px; height: 22px; flex-basis: 22px; }
+  .coach { box-sizing: border-box; max-width: 32vw; font-size: 0.8rem; line-height: 1.15; padding: 3px 6px; }
+}
+
+@media (orientation: landscape) and (max-width: 700px) and (max-height: 400px) {
+  .score-panel { min-width: 118px; }
 }
 
 /* Zoomies: streaks rush in from the edges of the view. Drawn in CSS, so it costs no draw calls. */

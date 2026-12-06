@@ -8,6 +8,13 @@ const apart = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.
 for (const { name, viewport, left } of [
   { name: 'screenshot landscape', viewport: { width: 1108, height: 388 } },
   { name: 'Pixel landscape', viewport: { width: 915, height: 412 } },
+  ...[false, true].flatMap((left) => [
+    { name: `small landscape ${left ? 'left' : 'right'}`, viewport: { width: 568, height: 320 }, left },
+    { name: `tall landscape ${left ? 'left' : 'right'}`, viewport: { width: 1000, height: 461 }, left },
+    { name: `medium landscape ${left ? 'left' : 'right'}`, viewport: { width: 812, height: 375 }, left },
+    { name: `wide short landscape ${left ? 'left' : 'right'}`, viewport: { width: 720, height: 320 }, left },
+    { name: `compact landscape ${left ? 'left' : 'right'}`, viewport: { width: 640, height: 360 }, left },
+  ]),
   { name: 'Pixel portrait', viewport: { width: 412, height: 915 } },
   { name: 'left-handed landscape', viewport: { width: 915, height: 412 }, left: true },
   { name: 'left-handed portrait', viewport: { width: 412, height: 915 }, left: true },
@@ -24,7 +31,8 @@ for (const { name, viewport, left } of [
       await expect(page.locator(`#${id}-arrow`)).toBeVisible();
       await expect(page.locator(`#${id}-arrow`)).toHaveAttribute('style', /rotate/);
     }
-    const selectors = ['.score-panel', '.hud-chips', '#timer-panel', '.hud-buttons', '#scent', '#quest', ...CONTROLS];
+    await expect(page.locator('#coach')).toContainText('Drag the view');
+    const selectors = ['.score-panel', '.hud-chips', '#timer-panel', '.hud-buttons', '#scent', '#quest', '#coach', ...CONTROLS];
     const boxes = await Promise.all(selectors.map((s) => page.locator(s).boundingBox()));
     const center = { x: viewport.width / 2 - 36, y: viewport.height / 2 - 36, width: 72, height: 72 };
     for (let i = 0; i < boxes.length; i += 1) {

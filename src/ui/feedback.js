@@ -17,7 +17,7 @@ const PUZZLE_TOASTS = {
 };
 const ZONE_TOASTS = {
   yard: '🌳 The back yard! The stairs along the far wall lead up to the neighbours\u2019 cat flap.',
-  upper: '🏠 The upstairs flat: more snacks, more mice, puzzles and odd places to sleep.',
+  upper: '🏠 The upstairs flat: snacks, mice and puzzles!',
   home: '🏡 Home again.',
 };
 const FLOP_QUIPS = [

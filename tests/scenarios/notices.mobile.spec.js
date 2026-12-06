@@ -141,3 +141,20 @@ test.describe('mobile: notifications in landscape', () => {
     expect(errors).toEqual([]);
   });
 });
+
+for (const left of [false, true]) {
+  test(`small landscape: upstairs notice is fully readable (${left ? 'left' : 'right'}-handed)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await openGame(page, QUERY);
+    await play(page, { touch: true });
+    if (left) await goLeftHanded(page);
+    await teleport(page, -13.72, 3.9, 0.45, Math.PI / 2);
+    await expect(page.locator('#quest')).toContainText('Mugs');
+    const card = page.locator('#toasts .toast').filter({ hasText: 'upstairs flat' });
+    await expect(card).toBeVisible();
+    await expect(card).toHaveText('🏠 The upstairs flat: snacks, mice and puzzles!');
+    await testInfo.attach('upstairs-notice', { body: await page.screenshot(), contentType: 'image/png' });
+    await expectRailClear(page, EVERYTHING);
+    await expectReachable(page, CONTROLS);
+  });
+}

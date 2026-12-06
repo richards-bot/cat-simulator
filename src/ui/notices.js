@@ -53,7 +53,7 @@ export function createNotices() {
         const [oldest] = nodes.keys();
         queue.drop(oldest);
         retire(lanes.toast, oldest);
-      } else if (popups.childElementCount > 1) popups.firstElementChild.remove();
+      } else if (popups.childElementCount > 0) popups.firstElementChild.remove();
       else break;
     }
   }

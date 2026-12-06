@@ -29,6 +29,15 @@ describe('deferred popup queue', () => {
     expect(queue.shift(3)).toBeUndefined();
   });
 
+  it('retains important failure feedback through a crowded message, but expires it eventually', () => {
+    const queue = createPopupQueue();
+    queue.push('🙀 Stage fright!', 'bad', 0);
+    for (let i = 0; i < 10; i++) queue.push(`progress ${i}`, 'good', 1);
+    expect(queue.shift(4).text).toBe('🙀 Stage fright!');
+    queue.push('failure', 'bad', 5);
+    expect(queue.shift(17)).toBeUndefined();
+  });
+
   it('bounds an all-score burst and clears pending entries', () => {
     const queue = createPopupQueue();
     for (let i = 0; i < 20; i++) queue.push(`+${i} score`, 'good', 0);

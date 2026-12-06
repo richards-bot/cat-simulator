@@ -1,9 +1,9 @@
 // Deferred feedback is only useful close to the action that produced it. Keep a small
-// recent backlog, preferring point changes to ephemeral progress when space is tight.
+// recent backlog, preferring point changes and setbacks to ephemeral progress.
 const MAX_PENDING = 4;
-const isScore = (entry) => /^[+−-]\d/.test(entry.text);
-// Score lines may need to wait for a long message card; ordinary progress may not.
-const expired = (entry, now) => now - entry.created >= (isScore(entry) ? 12 : 2.5);
+const isImportant = (entry) => entry.tone === 'bad' || /^[+−-]\d/.test(entry.text);
+// Outcomes may need to wait for a long message card; ordinary progress may not.
+const expired = (entry, now) => now - entry.created >= (isImportant(entry) ? 12 : 2.5);
 
 export function createPopupQueue() {
   const entries = [];
@@ -18,7 +18,7 @@ export function createPopupQueue() {
     if (front) entries.unshift(entry);
     else entries.push(entry);
     if (entries.length > MAX_PENDING) {
-      const expendable = entries.findIndex((item) => !isScore(item));
+      const expendable = entries.findIndex((item) => !isImportant(item));
       entries.splice(expendable < 0 ? 0 : expendable, 1);
     }
   }

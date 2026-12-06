@@ -1,5 +1,6 @@
 import { placeRail, reticleZone } from './notice-layout.js';
 import { createToastQueue } from './toast-queue.js';
+import { createPopupQueue } from './popup-queue.js';
 
 // Everything the rail has to keep clear of: the HUD above, the prompt, and the thumbs' controls below.
 const OBSTACLES = ['.score-panel', '.hud-chips', '#timer-panel', '.hud-buttons', '#scent', '#quest', '#rival-tracker', '#coach', '#fight-hud', '#prompt', '#joystick-base', '#btn-action', '#btn-jump', '#btn-nap'];
@@ -35,7 +36,8 @@ export function createNotices() {
   let railHeight = 0;
   // A score line that cannot fit alongside a message waits for space instead of disappearing
   // in the same frame it was created. Its animation starts afresh when it gets its turn.
-  const pendingPopups = [];
+  const pendingPopups = createPopupQueue();
+  const popupEntries = new WeakMap();
   let draining = false;
 
   const limits = () => (compact.matches || railHeight < ROOMY_HEIGHT ? LIMITS.compact : LIMITS.roomy);
@@ -59,7 +61,7 @@ export function createNotices() {
         retire(lanes.toast, oldest);
       } else if (popups.childElementCount > 0) {
         const node = popups.lastElementChild;
-        pendingPopups.unshift({ text: node.textContent, tone: node.dataset.tone });
+        pendingPopups.restore(popupEntries.get(node), seconds());
         node.remove();
       } else break;
     }
@@ -83,9 +85,12 @@ export function createNotices() {
   function drainPopups() {
     if (draining || placing) return;
     draining = true;
-    while (pendingPopups.length && popups.childElementCount < limits().popups) {
-      const { text, tone } = pendingPopups.shift();
+    while (pendingPopups.size && popups.childElementCount < limits().popups) {
+      const entry = pendingPopups.shift(seconds());
+      if (!entry) break;
+      const { text, tone } = entry;
       const popup = document.createElement('div');
+      popupEntries.set(popup, entry);
       popup.className = `popup popup-${tone}`;
       popup.dataset.tone = tone;
       popup.textContent = text;
@@ -96,7 +101,7 @@ export function createNotices() {
       popups.append(popup);
       if (rail.scrollHeight > rail.clientHeight + 1) {
         popup.remove();
-        pendingPopups.unshift({ text, tone });
+        pendingPopups.restore(entry, seconds());
         break;
       }
     }
@@ -155,7 +160,7 @@ export function createNotices() {
     },
     /** A brief score line. */
     popup(text, tone = 'good') {
-      pendingPopups.push({ text, tone });
+      pendingPopups.push(text, tone, seconds());
       if (placing) place();
       drainPopups();
     },
@@ -166,7 +171,7 @@ export function createNotices() {
         lane.nodes.clear();
         lane.host.replaceChildren();
       }
-      pendingPopups.length = 0;
+      pendingPopups.clear();
       popups.replaceChildren();
     },
   };

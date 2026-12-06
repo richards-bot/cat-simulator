@@ -383,10 +383,16 @@
 /* Phones held sideways have no room under the clock, and the paws fill the strip between the
    thumbs: the tip goes in the empty corner under the pause button instead. */
 @media (max-height: 460px) {
-  .coach {
+  .hud-stack {
     position: fixed;
     top: calc(68px + var(--safe-top));
     right: calc(10px + var(--safe-right));
+    align-items: flex-end;
+  }
+  .trackers { align-items: flex-end; max-width: min(300px, 32vw); }
+  .tracker { max-width: 100%; box-sizing: border-box; white-space: normal; }
+  .tracker-arrow { flex: 0 0 26px; }
+  .coach {
     max-width: min(230px, 26vw);
     padding: 4px 10px;
     font-size: 0.85rem;
